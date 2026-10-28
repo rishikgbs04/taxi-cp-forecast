@@ -133,7 +133,7 @@ def _holiday_period(dates):
     tg = np.zeros(len(d), bool)
     for y in set(d.year):
         nov = pd.date_range(f"{y}-11-01", f"{y}-11-30")
-        th = nov[nov.dayofweek == 3][3]
+        th = nov[nov.day_of_week == 3][3]
         tg |= (d >= th - pd.Timedelta(days=3)) & (d <= th + pd.Timedelta(days=3))
     return np.asarray(xmas | tg)
 

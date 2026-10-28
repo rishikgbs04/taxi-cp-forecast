@@ -19,10 +19,10 @@ HOLIDAYS = _HOL.union(_EXTRA)
 
 def calendar_features(dates: pd.DatetimeIndex) -> pd.DataFrame:
     f = pd.DataFrame(index=dates)
-    f["dow"] = dates.dayofweek
+    f["dow"] = dates.day_of_week
     f["is_weekend"] = (f["dow"] >= 5).astype(int)
     f["month"] = dates.month
-    doy = dates.dayofyear
+    doy = dates.day_of_year
     f["doy_sin"] = np.sin(2 * np.pi * doy / 365.25)
     f["doy_cos"] = np.cos(2 * np.pi * doy / 365.25)
     f["holiday"] = dates.isin(HOLIDAYS).astype(int)
