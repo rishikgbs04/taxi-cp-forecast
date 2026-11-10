@@ -8,10 +8,11 @@ Team: Rishik Gannavarapu, Nitin Mohan, Akarsh Malik.
 
 ```bash
 pip install -r requirements.txt
-bash run_all.sh            # experiments (~2 min on a laptop) + figures + headline numbers + ingestion test
+bash run_all.sh            # experiments (~4 min on a laptop) + figures + headline numbers + ingestion test
 ```
 
 Outputs land in `results/tables/` (CSV/Parquet) and `results/figures/` (PNG).
+The investigation & iteration checkpoint write-up is in [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md).
 
 ## Layout
 
@@ -22,6 +23,9 @@ Outputs land in `results/tables/` (CSV/Parquet) and `results/figures/` (PNG).
 | `src/models.py` | Seasonal naive, weekday mean, Ridge, LightGBM (+ level-normalized and post-policy-flag variants) |
 | `src/evaluate.py` | WAPE, bias, MAE, RMSE; moving-block bootstrap CIs (paired when comparing models on one window) |
 | `src/experiments.py` | E0 tuning, E1 real vs. placebo cutoffs, E2 walk-forward (frozen vs. retrain), E3 segment breakdowns |
+| `src/ablations.py` | E4 leave-one-feature-group-out ablation on the monthly-retrain walk-forward |
+| `src/error_analysis.py` | E5 worst days, error by day type (anomaly / holiday / lag-contaminated / ordinary), weekday, residual ACF |
+| `src/iterate.py` | E6 fixes from the error analysis (anomaly-robust lags, long-weekend features) and training-window length |
 | `src/figures.py`, `src/report_numbers.py` | Figures and headline numbers used in the checkpoint report |
 | `src/ingest_tlc.py` | Scale-up: raw TLC Parquet → `daily_segment.parquet` (drop-in) and `zone_hour.parquet` |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |

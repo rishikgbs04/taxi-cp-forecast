@@ -4,4 +4,7 @@ cd "$(dirname "$0")"
 python src/experiments.py
 python src/figures.py
 python src/report_numbers.py > results/tables/headline_numbers.txt
+python src/ablations.py       # E4
+python src/error_analysis.py  # E5
+python src/iterate.py         # E6
 python tests/test_ingest.py
