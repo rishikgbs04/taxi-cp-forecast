@@ -44,9 +44,14 @@ class _Learned:
     one_hot = True
 
     policy = False  # add the post-congestion-pricing indicator as a feature
+    extra = ()      # extra calendar columns (e.g. features.HOLIDAY_V2)
+    drop = ()       # feature groups removed for ablations (features.FEATURE_GROUPS)
+
+    def _design(self, df):
+        return design_matrix(df, self.one_hot, self.policy, self.extra, self.drop)
 
     def _X(self, df):
-        X = design_matrix(df, self.one_hot, self.policy)
+        X = self._design(df)
         if hasattr(self, "cols"):
             X = X.reindex(columns=self.cols, fill_value=0.0)
         return X
@@ -56,12 +61,13 @@ class _Learned:
 
 
 class RidgeModel(_Learned):
-    def __init__(self, alpha=1.0, normalize=False, label=None, policy=False):
+    def __init__(self, alpha=1.0, normalize=False, label=None, policy=False, extra=(), drop=()):
         self.alpha, self.normalize, self.policy = alpha, normalize, policy
+        self.extra, self.drop = tuple(extra), tuple(drop)
         self.name = label or ("Ridge (level-normalized)" if normalize else "Ridge")
 
     def fit(self, df):
-        X = design_matrix(df, True, self.policy)
+        X = self._design(df)
         self.cols = list(X.columns)
         self.sc = StandardScaler().fit(X)
         self.m = Ridge(alpha=self.alpha).fit(self.sc.transform(X), df["target"])
@@ -74,15 +80,16 @@ class RidgeModel(_Learned):
 class LGBMModel(_Learned):
     one_hot = False
 
-    def __init__(self, normalize=False, label=None, policy=False, **params):
+    def __init__(self, normalize=False, label=None, policy=False, extra=(), drop=(), **params):
         self.normalize, self.policy = normalize, policy
+        self.extra, self.drop = tuple(extra), tuple(drop)
         self.params = dict(n_estimators=400, learning_rate=0.03, num_leaves=15, min_child_samples=10,
                            subsample=0.8, subsample_freq=1, colsample_bytree=0.8, verbose=-1, random_state=0)
         self.params.update(params)
         self.name = label or ("LightGBM (level-normalized)" if normalize else "LightGBM")
 
     def fit(self, df):
-        X = design_matrix(df, False, self.policy)
+        X = self._design(df)
         self.cols = list(X.columns)
         self.m = lgb.LGBMRegressor(**self.params).fit(X, df["target"])
         return self

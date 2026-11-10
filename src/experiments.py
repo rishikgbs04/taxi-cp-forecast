@@ -29,10 +29,12 @@ class FeatureCache:
         self.wide, self.c = wide, {}
 
     def get(self, h, kind):
+        """kind: calendar | lags | norm, optionally suffixed with '_robust' (anomaly-cleaned lags, E6)."""
         key = (h, kind)
         if key not in self.c:
-            use_lags = kind != "calendar"
-            self.c[key] = build_features(self.wide, h, use_lags=use_lags, normalize=(kind == "norm"))
+            base = kind.removesuffix("_robust")
+            self.c[key] = build_features(self.wide, h, use_lags=base != "calendar", normalize=base == "norm",
+                                         robust=kind.endswith("_robust"))
         return self.c[key]
 
 
@@ -177,6 +179,26 @@ def e1_cutoffs(fc):
     seg = summarize(pred[pred.cutoff == "REAL 2025-01-05"], ["model", "h", "period", "segment"])
     seg.to_csv(TABLES / "e3_segment_metrics_real_cutoff.csv", index=False)
     return pred, deg
+
+
+def load_hparams():
+    """Reuse the E0 selection (results/tables/e0_selected_hparams.json) without re-tuning."""
+    HP.update(json.load(open(TABLES / "e0_selected_hparams.json")))
+    return HP
+
+
+def walkforward_retrain(fc, h, zoo, end=None, train_days=None):
+    """Monthly-retrain walk-forward over Jan 2025 .. end for an arbitrary zoo.
+    train_days=None -> expanding window; otherwise a sliding window of that many days."""
+    end = end or fc.wide.index.max()
+    out = []
+    for m0 in pd.date_range("2025-01-01", end, freq="MS"):
+        start = max(m0, POLICY_START)
+        m1 = min(m0 + pd.offsets.MonthEnd(0), end)
+        origin = start - pd.Timedelta(days=h)
+        tstart = origin - pd.Timedelta(days=train_days - 1) if train_days else None
+        out.append(fit_predict(fc, h, (tstart, origin), {"wf": (start, m1)}, zoo))
+    return pd.concat(out, ignore_index=True)
 
 
 # ---------------------------------------------------------------- E2
