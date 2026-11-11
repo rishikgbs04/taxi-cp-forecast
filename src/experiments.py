@@ -29,12 +29,12 @@ class FeatureCache:
         self.wide, self.c = wide, {}
 
     def get(self, h, kind):
-        """kind: calendar | lags | norm, optionally suffixed with '_robust' (anomaly-cleaned lags, E6)."""
+        """calendar | lags | norm; '_robust' cleans inputs, '_flags' adds observed anomaly diagnostics."""
         key = (h, kind)
         if key not in self.c:
-            base = kind.removesuffix("_robust")
+            base = kind.removesuffix("_robust").removesuffix("_flags")
             self.c[key] = build_features(self.wide, h, use_lags=base != "calendar", normalize=base == "norm",
-                                         robust=kind.endswith("_robust"))
+                                         robust=kind.endswith("_robust"), anomaly_flags=kind.endswith("_flags"))
         return self.c[key]
 
 

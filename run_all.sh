@@ -10,7 +10,9 @@ python src/ablations.py       # E4
 python src/normalization_ablation.py
 python src/error_analysis.py  # E5
 python src/iterate.py         # E6
+python src/anomaly_iteration.py
 python tests/test_ingest.py
 python tests/test_forecast_origins.py
 python tests/test_event_time.py
 python tests/test_normalization_ablation.py
+python tests/test_anomaly_iteration.py
