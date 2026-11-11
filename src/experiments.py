@@ -207,8 +207,8 @@ def e2_walkforward(fc, horizons=(1, 7, 28)):
     months = pd.date_range("2025-01-01", end, freq="MS")
     preds = []
     for h in horizons:
-        # Frozen: trained once on everything before go-live.
-        frozen = fit_predict(fc, h, (None, POLICY_START - pd.Timedelta(days=1)), {"wf": (POLICY_START, end)})
+        # Frozen: fit only on labels available at the first h-step forecast origin.
+        frozen = fit_predict(fc, h, (None, POLICY_START - pd.Timedelta(days=h)), {"wf": (POLICY_START, end)})
         frozen["strategy"] = "frozen"
         preds.append(frozen)
         # Retrained at the start of every month on all data observable at the first forecast origin.
