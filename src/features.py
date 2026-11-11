@@ -46,6 +46,8 @@ def _thanksgiving(years=range(2023, 2028)) -> pd.DatetimeIndex:
 
 LONG_WEEKENDS, THANKSGIVING = _long_weekends(), _thanksgiving()
 HOLIDAY_V2 = ["long_weekend", "thanksgiving"]   # opt-in extra features (E6)
+ANOMALY_FEATURES = ["origin_anomaly", "reference_anomaly_fraction",
+                    "reference_log_deviation", "lag28_anomaly_fraction"]
 
 
 def calendar_features(dates: pd.DatetimeIndex) -> pd.DataFrame:
@@ -82,8 +84,11 @@ def clean_anomalies(ly: pd.Series, thresh: float = ANOMALY_THRESH):
 
 
 def build_features(wide: pd.DataFrame, h: int, use_lags: bool = True, normalize: bool = False,
-                   robust: bool = False) -> pd.DataFrame:
-    """Long frame with columns: date, segment, y, target, ref, + features."""
+                   robust: bool = False, anomaly_flags: bool = False) -> pd.DataFrame:
+    """Long frame with target/reference and optional origin-safe anomaly descriptors.
+
+    anomaly_flags preserves all existing lags, targets and reference values.
+    """
     cal = calendar_features(wide.index)
     out = []
     for seg in SEGMENTS:
@@ -94,6 +99,15 @@ def build_features(wide: pd.DataFrame, h: int, use_lags: bool = True, normalize:
         f["y"] = wide[seg]
         ref = lx.shift(h).rolling(7).median() if robust else lx.shift(h).rolling(7).mean()
         f["ref"] = ref
+        if anomaly_flags:
+            # Flags describe observed inputs; no raw value or normalization reference is replaced.
+            norm = pd.concat([ly.shift(7 * k) for k in range(1, 5)], axis=1).median(axis=1)
+            _, anomaly = clean_anomalies(ly)
+            observed = anomaly.astype(float).shift(h)
+            f["origin_anomaly"] = observed
+            f["reference_anomaly_fraction"] = observed.rolling(7).mean()
+            f["reference_log_deviation"] = (ly - norm).shift(h).rolling(7).mean()
+            f["lag28_anomaly_fraction"] = observed.rolling(28).mean()
         if use_lags:
             recent, weekly = lag_spec(h)
             for k in sorted(set(recent + weekly)):
