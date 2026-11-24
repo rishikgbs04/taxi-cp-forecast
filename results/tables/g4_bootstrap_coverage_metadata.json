@@ -1,0 +1,28 @@
+{
+  "source": "results/tables/e1_fixed_baseline_predictions.parquet",
+  "source_sha256": "accddb474ac7636558cb6e8720c495a49632f3b1b9c82f8e89355b8817a21b7e",
+  "calibration_start": "2024-06-28",
+  "calibration_end": "2024-11-04",
+  "calibration_days": 130,
+  "source_model": "LightGBM",
+  "source_horizon": 1,
+  "source_cutoff": "placebo 2024-09-01",
+  "units": "three legacy segments; not the 60-unit zone panel",
+  "null": "independent arms from identical circular-block empirical population",
+  "source_block_days": 28,
+  "inference_blocks": [
+    28,
+    7
+  ],
+  "arm_days": 364,
+  "simulations": 500,
+  "resamples": 2000,
+  "seed": 20261124,
+  "intervals": "unadjusted two-sided 95% percentile; Monte Carlo bounds use Wilson",
+  "environment": {
+    "python": "3.13.12",
+    "numpy": "2.2.3",
+    "pandas": "2.3.3"
+  },
+  "scope": "simulation only; no real H1/H2 estimates or holdout access"
+}

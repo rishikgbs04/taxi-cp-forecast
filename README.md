@@ -42,9 +42,23 @@ the matched 2023-to-2024 historical control remains pending.
 | `src/normalization_ablation.py`, `src/anomaly_iteration.py` | E4b lags x normalization; E5b/E6c reference diagnostics and anomaly flags |
 | `src/validate_panel.py`, `src/audit_filters.py` | Raw panel vs published aggregates; which cleaning filter drops which rows |
 | `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
+| `src/coverage_simulation.py` | Gate 4 preliminary no-shift bootstrap coverage simulation on pre-policy legacy forecasts |
+| `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
 | `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
+
+Gate 4's preliminary coverage diagnostic is reproducible without raw downloads:
+
+```bash
+python src/coverage_simulation.py --simulations 500 --resamples 2000 --seed 20261124
+python tests/test_coverage_simulation.py
+```
+
+Results are saved as `results/tables/g4_bootstrap_coverage*`. See
+[`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md) for the measured
+undercoverage and the distinction between this three-segment simulation and
+the pending zone-panel evaluation. Real H1/H2 estimation still requires team sign-off.
 
 ## Data
 

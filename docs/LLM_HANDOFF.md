@@ -49,7 +49,10 @@ The research question and H1-H4 are as proposed. The raw data showed problems th
   keep Ridge 300 and 15 / 200 so they stay comparable with the reports. Gate 4 tunes again.
 
 ### Status
-Gates 0-3 (lock, data, panels, exposure) are built. Gate 4 onward is not started.
+Gates 0-3 (lock, data, panels, exposure) are built. Gate 4 step 1 now has a
+preliminary three-segment coverage simulation: `src/coverage_simulation.py` and
+`docs/g4_bootstrap_coverage.md`. It flags undercoverage in several metrics;
+zone-panel calibration and the later Gate 4 steps remain pending.
 **Under the new design, no excess-degradation (H1) or exposure-contrast (H2) estimate has been computed.**
 
 ---
@@ -129,6 +132,8 @@ and the PR lists what was not verified.
 
 ### Gate 4, in order
 1. **Coverage simulation** on pre-policy data with no shift: 95% intervals should cover near 95%. Report the actual rate.
+   Preliminary legacy-segment implementation and measured rates are in `docs/g4_bootstrap_coverage.md`.
+   Review its undercoverage and limited panel scope before treating coverage as validated.
 2. **Tests with synthetic data:** windows start on Sunday, match by weekday and have 364 target days; training ends at
    first target - `h` and spans 364 days; the contrast recovers an injected shift and is near zero without one.
 3. **Check sign-off.** Stop here if the table is not complete.
