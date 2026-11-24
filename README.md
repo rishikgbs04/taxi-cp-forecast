@@ -28,6 +28,11 @@ The investigation & iteration checkpoint write-up is in [`docs/checkpoint_invest
 | `src/iterate.py` | E6 fixes from the error analysis (anomaly-robust lags, long-weekend features) and training-window length |
 | `src/figures.py`, `src/report_numbers.py` | Figures and headline numbers used in the checkpoint report |
 | `src/ingest_tlc.py` | Scale-up: raw TLC Parquet → `daily_segment.parquet` (drop-in) and `zone_hour.parquet` |
+| `src/event_time.py`, `src/origin_sensitivity.py` | E2b event-time windows; effect of the frozen-cutoff correction |
+| `src/normalization_ablation.py`, `src/anomaly_iteration.py` | E4b lags x normalization; E5b/E6c reference diagnostics and anomaly flags |
+| `src/validate_panel.py`, `src/audit_filters.py` | Raw panel vs published aggregates; which cleaning filter drops which rows |
+| `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
+| `docs/protocol.md` | Locked E1/E2 evaluation protocol |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
 
 ## Data
@@ -40,7 +45,9 @@ The investigation & iteration checkpoint write-up is in [`docs/checkpoint_invest
 which zones' trips pay the CBD fee. To rebuild from raw files and extend history back to 2022:
 
 ```bash
-python src/ingest_tlc.py download --service yellow --start 2022-01 --end 2026-08
+python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
 python src/ingest_tlc.py build
-# then point src/data.py:load_daily at data/processed/daily_segment.parquet
+python src/validate_panel.py      # must print PASS
+python src/audit_filters.py
+python src/exposure.py            # needs data/geo/taxi_zones.zip from the TLC site
 ```
