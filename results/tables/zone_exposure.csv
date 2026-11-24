@@ -1,0 +1,264 @@
+LocationID,overlap,group,in_mta_list,Borough,Zone,in_cbd,touch_share_2024
+1,0.0,outside,False,EWR,Newark Airport,False,0.270042194092827
+2,0.0,outside,False,Queens,Jamaica Bay,False,0.2545454545454545
+3,0.0,outside,False,Bronx,Allerton/Pelham Gardens,False,0.25033738191632926
+4,0.9219035092783445,inside,True,Manhattan,Alphabet City,True,1.0
+5,0.0,outside,False,Staten Island,Arden Heights,False,0.0
+6,0.0,outside,False,Staten Island,Arrochar/Fort Wadsworth,False,0.09411764705882353
+7,0.0,outside,False,Queens,Astoria,False,0.19323883093095484
+8,0.0,outside,False,Queens,Astoria Park,False,0.1595744680851064
+9,0.0,outside,False,Queens,Auburndale,False,0.13304093567251463
+10,0.0,outside,False,Queens,Baisley Park,False,0.4167559296097934
+11,0.0,outside,False,Brooklyn,Bath Beach,False,0.14673913043478262
+12,0.09217207180710904,adjacent,True,Manhattan,Battery Park,True,1.0
+13,0.8355901604527941,inside,True,Manhattan,Battery Park City,True,1.0
+14,0.0,outside,False,Brooklyn,Bay Ridge,False,0.16820040899795502
+15,0.0,outside,False,Queens,Bay Terrace/Fort Totten,False,0.19381107491856678
+16,0.0,outside,False,Queens,Bayside,False,0.07142857142857142
+17,0.0,outside,False,Brooklyn,Bedford,False,0.2095720352825874
+18,0.0,outside,False,Bronx,Bedford Park,False,0.20937752627324172
+19,0.0,outside,False,Queens,Bellerose,False,0.08428571428571428
+20,0.0,outside,False,Bronx,Belmont,False,0.19853836784409257
+21,0.0,outside,False,Brooklyn,Bensonhurst East,False,0.15357502517623364
+22,0.0,outside,False,Brooklyn,Bensonhurst West,False,0.20956009698649117
+23,0.0,outside,False,Staten Island,Bloomfield/Emerson Hill,False,0.16030534351145037
+24,0.0,outside,False,Manhattan,Bloomingdale,False,0.2127440599301343
+25,0.0,outside,False,Brooklyn,Boerum Hill,False,0.25942803999069985
+26,0.0,outside,False,Brooklyn,Borough Park,False,0.1342451874366768
+27,0.0,outside,False,Queens,Breezy Point/Fort Tilden/Riis Beach,False,0.1069182389937107
+28,0.0,outside,False,Queens,Briarwood/Jamaica Hills,False,0.24184454289166332
+29,0.0,outside,False,Brooklyn,Brighton Beach,False,0.25121495327102805
+30,0.0,outside,False,Queens,Broad Channel,False,0.024691358024691357
+31,0.0,outside,False,Bronx,Bronx Park,False,0.2586750788643533
+32,0.0,outside,False,Bronx,Bronxdale,False,0.19228554979850315
+33,0.0,outside,False,Brooklyn,Brooklyn Heights,False,0.43448673171785546
+34,0.0,outside,False,Brooklyn,Brooklyn Navy Yard,False,0.39938623410784746
+35,0.0,outside,False,Brooklyn,Brownsville,False,0.10011238059561715
+36,0.0,outside,False,Brooklyn,Bushwick North,False,0.21425055377799657
+37,0.0,outside,False,Brooklyn,Bushwick South,False,0.21313822172737396
+38,0.0,outside,False,Queens,Cambria Heights,False,0.17647058823529413
+39,0.0,outside,False,Brooklyn,Canarsie,False,0.1206750458974721
+40,0.0,outside,False,Brooklyn,Carroll Gardens,False,0.408958938199917
+41,0.0,outside,False,Manhattan,Central Harlem,False,0.1972312378741999
+42,0.0,outside,False,Manhattan,Central Harlem North,False,0.21411668250507762
+43,0.009248547978128735,adjacent,False,Manhattan,Central Park,False,0.47445929347574345
+44,0.0,outside,False,Staten Island,Charleston/Tottenville,False,0.0
+45,0.900941175527255,inside,True,Manhattan,Chinatown,True,1.0
+46,0.0,outside,False,Bronx,City Island,False,0.1111111111111111
+47,0.0,outside,False,Bronx,Claremont/Bathgate,False,0.18915801614763553
+48,0.9999999999999998,inside,True,Manhattan,Clinton East,True,1.0
+49,0.0,outside,False,Brooklyn,Clinton Hill,False,0.291904684184756
+50,0.8615283355002584,inside,True,Manhattan,Clinton West,True,1.0
+51,0.0,outside,False,Bronx,Co-Op City,False,0.19919246298788695
+52,0.0,outside,False,Brooklyn,Cobble Hill,False,0.404144490997622
+53,0.0,outside,False,Queens,College Point,False,0.19384057971014493
+54,0.0,outside,False,Brooklyn,Columbia Street,False,0.3786945812807882
+55,0.0,outside,False,Brooklyn,Coney Island,False,0.17660084886510427
+56,0.0,outside,False,Queens,Corona,False,0.2989522700814901
+57,0.0,outside,False,Queens,Corona,False,0.11155378486055777
+58,0.0,outside,False,Bronx,Country Club,False,0.08275862068965517
+59,0.0,outside,False,Bronx,Crotona Park,False,0.11235955056179775
+60,0.0,outside,False,Bronx,Crotona Park East,False,0.19037765131919296
+61,0.0,outside,False,Brooklyn,Crown Heights North,False,0.16042824788964383
+62,0.0,outside,False,Brooklyn,Crown Heights South,False,0.15296631473102063
+63,0.0,outside,False,Brooklyn,Cypress Hills,False,0.12269272529858849
+64,0.0,outside,False,Queens,Douglaston,False,0.10214168039538715
+65,0.0,outside,False,Brooklyn,Downtown Brooklyn/MetroTech,False,0.40573839097391945
+66,0.0,outside,False,Brooklyn,DUMBO/Vinegar Hill,False,0.5144243174898075
+67,0.0,outside,False,Brooklyn,Dyker Heights,False,0.2528052805280528
+68,1.0000000000000002,inside,True,Manhattan,East Chelsea,True,1.0
+69,0.0,outside,False,Bronx,East Concourse/Concourse Village,False,0.21136439825678846
+70,0.0,outside,False,Queens,East Elmhurst,False,0.5060556663253759
+71,0.0,outside,False,Brooklyn,East Flatbush/Farragut,False,0.0984540276647681
+72,0.0,outside,False,Brooklyn,East Flatbush/Remsen Village,False,0.1308411214953271
+73,0.0,outside,False,Queens,East Flushing,False,0.11482254697286012
+74,0.0,outside,False,Manhattan,East Harlem North,False,0.17179073097900607
+75,0.0,outside,False,Manhattan,East Harlem South,False,0.2178748189889195
+76,0.0,outside,False,Brooklyn,East New York,False,0.10704288433546076
+77,0.0,outside,False,Brooklyn,East New York/Pennsylvania Avenue,False,0.11370606275064873
+78,0.0,outside,False,Bronx,East Tremont,False,0.1718146718146718
+79,1.0,inside,True,Manhattan,East Village,True,1.0
+80,0.0,outside,False,Brooklyn,East Williamsburg,False,0.3209444687363358
+81,0.0,outside,False,Bronx,Eastchester,False,0.1594276954522228
+82,0.0,outside,False,Queens,Elmhurst,False,0.19973279893119572
+83,0.0,outside,False,Queens,Elmhurst/Maspeth,False,0.12081729345572993
+84,0.0,outside,False,Staten Island,Eltingville/Annadale/Prince's Bay,False,0.0
+85,0.0,outside,False,Brooklyn,Erasmus,False,0.13938594838952723
+86,0.0,outside,False,Queens,Far Rockaway,False,0.15816182689596842
+87,0.9254179860064156,inside,True,Manhattan,Financial District North,True,1.0
+88,0.7877840631351483,inside,True,Manhattan,Financial District South,True,1.0
+89,0.0,outside,False,Brooklyn,Flatbush/Ditmas Park,False,0.151935385553185
+90,1.0000000000000002,inside,True,Manhattan,Flatiron,True,1.0
+91,0.0,outside,False,Brooklyn,Flatlands,False,0.10696299540179549
+92,0.0,outside,False,Queens,Flushing,False,0.18111496399039745
+93,0.0,outside,False,Queens,Flushing Meadows-Corona Park,False,0.3830424221883297
+94,0.0,outside,False,Bronx,Fordham South,False,0.15710919088766692
+95,0.0,outside,False,Queens,Forest Hills,False,0.1524127531236536
+96,0.0,outside,False,Queens,Forest Park/Highland Park,False,0.075
+97,0.0,outside,False,Brooklyn,Fort Greene,False,0.2901484480431849
+98,0.0,outside,False,Queens,Fresh Meadows,False,0.16568047337278108
+99,0.0,outside,False,Staten Island,Freshkills Park,False,0.5
+100,0.9999999999999999,inside,True,Manhattan,Garment District,True,1.0
+101,0.0,outside,False,Queens,Glen Oaks,False,0.12046783625730995
+102,0.0,outside,False,Queens,Glendale,False,0.0964818763326226
+103,0.0,outside,False,Manhattan,Governor's Island/Ellis Island/Liberty Island,False,
+104,0.0,outside,False,Manhattan,Governor's Island/Ellis Island/Liberty Island,False,
+105,0.0,outside,False,Manhattan,Governor's Island/Ellis Island/Liberty Island,False,1.0
+106,0.0,outside,False,Brooklyn,Gowanus,False,0.20539730134932535
+107,1.0000000000000004,inside,True,Manhattan,Gramercy,True,1.0
+108,0.0,outside,False,Brooklyn,Gravesend,False,0.15873015873015872
+109,0.0,outside,False,Staten Island,Great Kills,False,0.24
+110,0.0,outside,False,Staten Island,Great Kills Park,False,0.0
+111,0.0,outside,False,Brooklyn,Green-Wood Cemetery,False,0.19047619047619047
+112,0.0,outside,False,Brooklyn,Greenpoint,False,0.3040553777835826
+113,1.0,inside,True,Manhattan,Greenwich Village North,True,1.0
+114,1.0000000000000002,inside,True,Manhattan,Greenwich Village South,True,1.0
+115,0.0,outside,False,Staten Island,Grymes Hill/Clifton,False,0.10256410256410256
+116,0.0,outside,False,Manhattan,Hamilton Heights,False,0.25505325840811877
+117,0.0,outside,False,Queens,Hammels/Arverne,False,0.15085362440526168
+118,0.0,outside,False,Staten Island,Heartland Village/Todt Hill,False,0.17567567567567569
+119,0.0,outside,False,Bronx,Highbridge,False,0.2683574166912415
+120,0.0,outside,False,Manhattan,Highbridge Park,False,0.20465116279069767
+121,0.0,outside,False,Queens,Hillcrest/Pomonok,False,0.12116788321167883
+122,0.0,outside,False,Queens,Hollis,False,0.16511627906976745
+123,0.0,outside,False,Brooklyn,Homecrest,False,0.11739594450373532
+124,0.0,outside,False,Queens,Howard Beach,False,0.12168486739469579
+125,0.9170459111116741,inside,True,Manhattan,Hudson Sq,True,1.0
+126,0.0,outside,False,Bronx,Hunts Point,False,0.19347730277655356
+127,0.0,outside,False,Manhattan,Inwood,False,0.19880418535127056
+128,0.0,outside,False,Manhattan,Inwood Hill Park,False,0.1763085399449036
+129,0.0,outside,False,Queens,Jackson Heights,False,0.14727455774485834
+130,0.0,outside,False,Queens,Jamaica,False,0.16587436332767402
+131,0.0,outside,False,Queens,Jamaica Estates,False,0.16836943195749898
+132,0.0,outside,False,Queens,JFK Airport,False,0.41347471056741697
+133,0.0,outside,False,Brooklyn,Kensington,False,0.1681670867842996
+134,0.0,outside,False,Queens,Kew Gardens,False,0.09165232358003442
+135,0.0,outside,False,Queens,Kew Gardens Hills,False,0.14920159680638723
+136,0.0,outside,False,Bronx,Kingsbridge Heights,False,0.19483204134366924
+137,0.9054154142990317,inside,True,Manhattan,Kips Bay,True,1.0
+138,0.0,outside,False,Queens,LaGuardia Airport,False,0.4968323316129875
+139,0.0,outside,False,Queens,Laurelton,False,0.10956271023546373
+140,0.01583830330533142,adjacent,False,Manhattan,Lenox Hill East,False,0.39808389736826794
+141,0.04975514502947036,adjacent,False,Manhattan,Lenox Hill West,False,0.40862108310550505
+142,0.14139750218517502,adjacent,False,Manhattan,Lincoln Square East,False,0.44341526891195426
+143,0.12593454773402896,adjacent,False,Manhattan,Lincoln Square West,False,0.42622817039334093
+144,1.0000000000000002,inside,True,Manhattan,Little Italy/NoLiTa,True,1.0
+145,0.0,outside,False,Queens,Long Island City/Hunters Point,False,0.26950827386087367
+146,0.0,outside,False,Queens,Long Island City/Queens Plaza,False,0.292208490059108
+147,0.0,outside,False,Bronx,Longwood,False,0.14886901630720673
+148,0.9999999999999998,inside,True,Manhattan,Lower East Side,True,1.0
+149,0.0,outside,False,Brooklyn,Madison,False,0.16412712233347845
+150,0.0,outside,False,Brooklyn,Manhattan Beach,False,0.11487018095987411
+151,0.0,outside,False,Manhattan,Manhattan Valley,False,0.19794343649262675
+152,0.0,outside,False,Manhattan,Manhattanville,False,0.231058103550193
+153,0.0,outside,False,Manhattan,Marble Hill,False,0.16442451420029897
+154,0.0,outside,False,Brooklyn,Marine Park/Floyd Bennett Field,False,0.05518394648829431
+155,0.0,outside,False,Brooklyn,Marine Park/Mill Basin,False,0.1256776737309019
+156,0.0,outside,False,Staten Island,Mariners Harbor,False,0.16666666666666666
+157,0.0,outside,False,Queens,Maspeth,False,0.3340200117716304
+158,0.8007625831461982,inside,True,Manhattan,Meatpacking/West Village West,True,1.0
+159,0.0,outside,False,Bronx,Melrose South,False,0.15012336306699564
+160,0.0,outside,False,Queens,Middle Village,False,0.12853356890459364
+161,1.0000000000000004,inside,True,Manhattan,Midtown Center,True,1.0
+162,1.0,inside,True,Manhattan,Midtown East,True,1.0
+163,0.9999999999999993,inside,True,Manhattan,Midtown North,True,1.0
+164,1.0000000000000004,inside,True,Manhattan,Midtown South,True,1.0
+165,0.0,outside,False,Brooklyn,Midwood,False,0.09487179487179487
+166,0.0,outside,False,Manhattan,Morningside Heights,False,0.19776188242239592
+167,0.0,outside,False,Bronx,Morrisania/Melrose,False,0.19577991452991453
+168,0.0,outside,False,Bronx,Mott Haven/Port Morris,False,0.19395103216514642
+169,0.0,outside,False,Bronx,Mount Hope,False,0.18311569996963256
+170,0.9999999999999997,inside,True,Manhattan,Murray Hill,True,1.0
+171,0.0,outside,False,Queens,Murray Hill-Queens,False,0.15304347826086956
+172,0.0,outside,False,Staten Island,New Dorp/Midland Beach,False,0.14666666666666667
+173,0.0,outside,False,Queens,North Corona,False,0.12384792626728111
+174,0.0,outside,False,Bronx,Norwood,False,0.16276754604280735
+175,0.0,outside,False,Queens,Oakland Gardens,False,0.11214953271028037
+176,0.0,outside,False,Staten Island,Oakwood,False,0.16129032258064516
+177,0.0,outside,False,Brooklyn,Ocean Hill,False,0.1213664596273292
+178,0.0,outside,False,Brooklyn,Ocean Parkway South,False,0.23663366336633662
+179,0.0,outside,False,Queens,Old Astoria,False,0.18832290092812431
+180,0.0,outside,False,Queens,Ozone Park,False,0.10600907029478458
+181,0.0,outside,False,Brooklyn,Park Slope,False,0.21391304347826087
+182,0.0,outside,False,Bronx,Parkchester,False,0.2518557794273595
+183,0.0,outside,False,Bronx,Pelham Bay,False,0.17726161369193155
+184,0.0,outside,False,Bronx,Pelham Bay Park,False,0.14
+185,0.0,outside,False,Bronx,Pelham Parkway,False,0.15346225826575172
+186,1.0000000000000002,inside,True,Manhattan,Penn Station/Madison Sq West,True,1.0
+187,0.0,outside,False,Staten Island,Port Richmond,False,0.25
+188,0.0,outside,False,Brooklyn,Prospect-Lefferts Gardens,False,0.153477537437604
+189,0.0,outside,False,Brooklyn,Prospect Heights,False,0.2366077738515901
+190,0.0,outside,False,Brooklyn,Prospect Park,False,0.18977536793183578
+191,0.0,outside,False,Queens,Queens Village,False,0.10159362549800798
+192,0.0,outside,False,Queens,Queensboro Hill,False,0.10840932117527863
+193,0.0,outside,False,Queens,Queensbridge/Ravenswood,False,0.22941706730769232
+194,0.0,outside,False,Manhattan,Randalls Island,False,0.2158749248346362
+195,0.0,outside,False,Brooklyn,Red Hook,False,0.32039210628143944
+196,0.0,outside,False,Queens,Rego Park,False,0.18501113034875094
+197,0.0,outside,False,Queens,Richmond Hill,False,0.08444865569110506
+198,0.0,outside,False,Queens,Ridgewood,False,0.18820754716981133
+199,0.0,outside,False,Bronx,Rikers Island,False,0.4
+200,0.0,outside,False,Bronx,Riverdale/North Riverdale/Fieldston,False,0.2318471337579618
+201,0.0,outside,False,Queens,Rockaway Park,False,0.15154038301415487
+202,0.0,outside,False,Manhattan,Roosevelt Island,False,0.21922873745377708
+203,0.0,outside,False,Queens,Rosedale,False,0.1900627110467921
+204,0.0,outside,False,Staten Island,Rossville/Woodrow,False,0.0
+205,0.0,outside,False,Queens,Saint Albans,False,0.1255118755118755
+206,0.0,outside,False,Staten Island,Saint George/New Brighton,False,0.2894736842105263
+207,0.0,outside,False,Queens,Saint Michaels Cemetery/Woodside,False,0.47079037800687284
+208,0.0,outside,False,Bronx,Schuylerville/Edgewater Park,False,0.18204613841524575
+209,0.8058379444180115,inside,True,Manhattan,Seaport,True,1.0
+210,0.0,outside,False,Brooklyn,Sheepshead Bay,False,0.18245522969114975
+211,1.0,inside,True,Manhattan,SoHo,True,1.0
+212,0.0,outside,False,Bronx,Soundview/Bruckner,False,0.20738282870178348
+213,0.0,outside,False,Bronx,Soundview/Castle Hill,False,0.22652043868394817
+214,0.0,outside,False,Staten Island,South Beach/Dongan Hills,False,0.11666666666666667
+215,0.0,outside,False,Queens,South Jamaica,False,0.28404971517348526
+216,0.0,outside,False,Queens,South Ozone Park,False,0.1058659217877095
+217,0.0,outside,False,Brooklyn,South Williamsburg,False,0.22898101511042232
+218,0.0,outside,False,Queens,Springfield Gardens North,False,0.1299249530956848
+219,0.0,outside,False,Queens,Springfield Gardens South,False,0.2961632961632962
+220,0.0,outside,False,Bronx,Spuyten Duyvil/Kingsbridge,False,0.22492777548493603
+221,0.0,outside,False,Staten Island,Stapleton,False,0.16535433070866143
+222,0.0,outside,False,Brooklyn,Starrett City,False,0.14443996776792908
+223,0.0,outside,False,Queens,Steinway,False,0.1840112505408914
+224,0.8819727913283927,inside,True,Manhattan,Stuy Town/Peter Cooper Village,True,1.0
+225,0.0,outside,False,Brooklyn,Stuyvesant Heights,False,0.19614739029653905
+226,0.0,outside,False,Queens,Sunnyside,False,0.2131032502950464
+227,0.0,outside,False,Brooklyn,Sunset Park East,False,0.145801133436373
+228,0.0,outside,False,Brooklyn,Sunset Park West,False,0.1988844008463166
+229,0.9119457356453631,inside,True,Manhattan,Sutton Place/Turtle Bay North,True,1.0
+230,0.9999999999999996,inside,True,Manhattan,Times Sq/Theatre District,True,1.0
+231,0.9200848720865429,inside,True,Manhattan,TriBeCa/Civic Center,True,1.0
+232,0.9017918976995876,inside,True,Manhattan,Two Bridges/Seward Park,True,1.0
+233,0.860023472923727,inside,True,Manhattan,UN/Turtle Bay South,True,1.0
+234,1.0000000000000002,inside,True,Manhattan,Union Sq,True,1.0
+235,0.0,outside,False,Bronx,University Heights/Morris Heights,False,0.23483467846914866
+236,0.0,outside,False,Manhattan,Upper East Side North,False,0.30492440511983504
+237,0.06896347810598745,adjacent,False,Manhattan,Upper East Side South,False,0.40154697825630725
+238,0.0,outside,False,Manhattan,Upper West Side North,False,0.23731866956166023
+239,0.0,outside,False,Manhattan,Upper West Side South,False,0.330605515614744
+240,0.0,outside,False,Bronx,Van Cortlandt Park,False,0.0916030534351145
+241,0.0,outside,False,Bronx,Van Cortlandt Village,False,0.21130030959752322
+242,0.0,outside,False,Bronx,Van Nest/Morris Park,False,0.11287820015515904
+243,0.0,outside,False,Manhattan,Washington Heights North,False,0.2539767268068752
+244,0.0,outside,False,Manhattan,Washington Heights South,False,0.21715375662744082
+245,0.0,outside,False,Staten Island,West Brighton,False,0.16216216216216217
+246,0.8345523077641761,inside,True,Manhattan,West Chelsea/Hudson Yards,True,1.0
+247,0.0,outside,False,Bronx,West Concourse,False,0.21964912280701754
+248,0.0,outside,False,Bronx,West Farms/Bronx River,False,0.2112033195020747
+249,0.9999999999999999,inside,True,Manhattan,West Village,True,1.0
+250,0.0,outside,False,Bronx,Westchester Village/Unionport,False,0.1761927255550307
+251,0.0,outside,False,Staten Island,Westerleigh,False,0.0625
+252,0.0,outside,False,Queens,Whitestone,False,0.13055555555555556
+253,0.0,outside,False,Queens,Willets Point,False,0.13392857142857142
+254,0.0,outside,False,Bronx,Williamsbridge/Olinville,False,0.18789546079779917
+255,0.0,outside,False,Brooklyn,Williamsburg (North Side),False,0.36710285181493746
+256,0.0,outside,False,Brooklyn,Williamsburg (South Side),False,0.3950806003335186
+257,0.0,outside,False,Brooklyn,Windsor Terrace,False,0.2363013698630137
+258,0.0,outside,False,Queens,Woodhaven,False,0.15876551065860642
+259,0.0,outside,False,Bronx,Woodlawn/Wakefield,False,0.21720881427072403
+260,0.0,outside,False,Queens,Woodside,False,0.19658929417337753
+261,0.8235510818704118,inside,True,Manhattan,World Trade Center,True,1.0
+262,0.0,outside,False,Manhattan,Yorkville East,False,0.3439346541536323
+263,0.0,outside,False,Manhattan,Yorkville West,False,0.30458988150549743

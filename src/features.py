@@ -16,15 +16,15 @@ import numpy as np
 import pandas as pd
 from pandas.tseries.holiday import USFederalHolidayCalendar
 
-from data import SEGMENTS, POLICY_START
+from data import POLICY_START
 
-_HOL = USFederalHolidayCalendar().holidays("2023-01-01", "2027-12-31")
-_EXTRA = pd.to_datetime([f"{y}-12-24" for y in range(2023, 2028)] + [f"{y}-12-31" for y in range(2023, 2028)])
+_HOL = USFederalHolidayCalendar().holidays("2021-01-01", "2027-12-31")
+_EXTRA = pd.to_datetime([f"{y}-12-24" for y in range(2021, 2028)] + [f"{y}-12-31" for y in range(2021, 2028)])
 HOLIDAYS = _HOL.union(_EXTRA)
 ANOMALY_THRESH = 0.35   # |log deviation| ~ a 30% drop / 42% jump vs. the same-weekday norm
 
 
-def _long_weekends(years=range(2023, 2028)) -> pd.DatetimeIndex:
+def _long_weekends(years=range(2021, 2028)) -> pd.DatetimeIndex:
     """Fri-Mon around Monday federal holidays, Fri-Sun around Friday ones, and Wed-Sun of Thanksgiving."""
     days = []
     for h in _HOL:
@@ -35,7 +35,7 @@ def _long_weekends(years=range(2023, 2028)) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(days)
 
 
-def _thanksgiving(years=range(2023, 2028)) -> pd.DatetimeIndex:
+def _thanksgiving(years=range(2021, 2028)) -> pd.DatetimeIndex:
     days = []
     for y in years:
         nov = pd.date_range(f"{y}-11-01", f"{y}-11-30")
@@ -84,15 +84,18 @@ def clean_anomalies(ly: pd.Series, thresh: float = ANOMALY_THRESH):
 
 
 def build_features(wide: pd.DataFrame, h: int, use_lags: bool = True, normalize: bool = False,
-                   robust: bool = False, anomaly_flags: bool = False) -> pd.DataFrame:
+                   robust: bool = False, anomaly_flags: bool = False, log1p: bool = False) -> pd.DataFrame:
     """Long frame with target/reference and optional origin-safe anomaly descriptors.
+
+    One unit per column of `wide` (the three segments, or zones). log1p=True models
+    log(y + 1), for units that can have zero-trip days; models undo it via `log_shift`.
 
     anomaly_flags preserves all existing lags, targets and reference values.
     """
     cal = calendar_features(wide.index)
     out = []
-    for seg in SEGMENTS:
-        ly = np.log(wide[seg])
+    for seg in wide.columns:
+        ly = np.log1p(wide[seg]) if log1p else np.log(wide[seg])
         lx = clean_anomalies(ly)[0] if robust else ly          # series the lags are read from
         f = cal.copy()
         f["segment"] = seg
@@ -116,16 +119,21 @@ def build_features(wide: pd.DataFrame, h: int, use_lags: bool = True, normalize:
         f["target"] = ly - (ref if normalize else 0)
         out.append(f)
     df = pd.concat(out).rename_axis("date").reset_index()
-    for s in SEGMENTS:
-        df[f"seg_{s}"] = (df["segment"] == s).astype(int)
-    return df
+    if log1p:
+        df["log_shift"] = 1.0
+    flags = pd.DataFrame({f"seg_{s}": (df["segment"] == s).astype(int) for s in wide.columns})
+    return pd.concat([df, flags], axis=1)
+
+
+def unit_names(df: pd.DataFrame) -> list[str]:
+    return [c[len("seg_"):] for c in df.columns if c.startswith("seg_")]
 
 
 def feature_columns(df: pd.DataFrame, one_hot: bool, policy: bool = False, extra=()):
     base = (["post_policy"] if policy else []) + ["is_weekend", "doy_sin", "doy_cos", "holiday", "pre_holiday",
                                                   "post_holiday", "xmas_window"] + list(extra)
     lags = [c for c in df.columns if c.startswith("lag_") or c == "roll28"]
-    segs = [f"seg_{s}" for s in SEGMENTS]
+    segs = [f"seg_{s}" for s in unit_names(df)]
     if one_hot:
         return base + lags + segs, ["dow", "month"]           # categorical cols one-hot encoded later
     return base + lags + segs + ["dow", "month"], []
@@ -139,9 +147,9 @@ def design_matrix(df, one_hot: bool, policy: bool = False, extra=(), drop=()):
             columns=[f"{c}_{v}" for v in (range(7) if c == "dow" else range(1, 13))], fill_value=0.0))
     # weekday x segment interaction (segments have different weekly shapes)
     if one_hot:
-        for s in SEGMENTS:
-            for d in range(7):
-                X[f"dow{d}_x_{s}"] = ((df["dow"] == d) & (df["segment"] == s)).astype(float)
+        X = pd.concat([X, pd.DataFrame({
+            f"dow{d}_x_{s}": ((df["dow"] == d) & (df["segment"] == s)).astype(float)
+            for s in unit_names(df) for d in range(7)}, index=df.index)], axis=1)
     if drop:
         X = X[[c for c in X.columns if not any(in_group(c, g, X.columns) for g in drop)]]
     return X
