@@ -32,7 +32,8 @@ The investigation & iteration checkpoint write-up is in [`docs/checkpoint_invest
 | `src/normalization_ablation.py`, `src/anomaly_iteration.py` | E4b lags x normalization; E5b/E6c reference diagnostics and anomaly flags |
 | `src/validate_panel.py`, `src/audit_filters.py` | Raw panel vs published aggregates; which cleaning filter drops which rows |
 | `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
-| `docs/protocol.md` | Locked E1/E2 evaluation protocol |
+| `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
+| `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
 
 ## Data
