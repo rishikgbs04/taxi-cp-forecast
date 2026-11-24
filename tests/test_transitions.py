@@ -54,6 +54,12 @@ class DesignTest(unittest.TestCase):
         with self.assertRaises(ValueError):          # an arm that runs out of data must not be shortened silently
             E.predict_arm(E.frames(wide, 1), wide, first + 28 * DAYS, 1, [(Spy(), "calendar")])
 
+    def test_outages_are_dropped_and_zero_days_are_modelled(self):
+        wide = pd.DataFrame(0.0, index=pd.date_range("2022-06-01", "2023-12-31"), columns=list(GROUP))
+        for f in E.frames(wide, 1).values():
+            self.assertFalse(f.date.isin(E.OUTAGES).any())
+            self.assertTrue(np.isfinite(f.target.dropna()).all())
+
     def test_changing_targets_cannot_change_a_frozen_forecast(self):
         rng = np.random.default_rng(0)
         idx = pd.date_range("2022-06-01", "2024-12-31")
@@ -93,6 +99,10 @@ class EstimandTest(unittest.TestCase):
         c = noise_arm(np.random.default_rng(3))
         np.testing.assert_allclose(E.excess(c, c, n_boot=50)[0], 0, atol=1e-12)
 
+    def test_arms_are_resampled_independently(self):
+        c = noise_arm(np.random.default_rng(3))
+        self.assertTrue((E.excess(c, c, n_boot=200)[1].std(axis=0) > 0).all())
+
     def test_intervals_cover_zero_for_independent_days(self):
         rng, hits = np.random.default_rng(4), []
         for s in range(150):
@@ -127,6 +137,7 @@ class DecisionTest(unittest.TestCase):
         self.assertEqual(E.decide(-0.01, 0.015), "not supported")
         self.assertEqual(E.decide(-0.06, -0.01), "not supported")
         self.assertEqual(E.decide(-0.01, 0.05), "cannot tell")
+        self.assertEqual(E.decide(-0.05, 0.01), "cannot tell")
         self.assertEqual(E.decide(0.03, 0.06, stopped=True), "cannot tell")
 
     def test_holm_orders_by_p_value_and_stops_at_the_first_failure(self):
@@ -142,6 +153,13 @@ class DecisionTest(unittest.TestCase):
         self.assertGreater(width["b"], width["c"])
         self.assertAlmostEqual(width["a"], 1.0)
 
+    def test_nothing_is_supported_after_a_failed_cell(self):
+        z = np.random.default_rng(12).normal(0, 1, 20000)
+        out = E.holm({"first": (2.15, 2.15 + z), "second": (2.10, 2.10 + z)}).set_index("cell")
+        self.assertLess(out.lo_adj["first"], 0)          # needs 97.5%, fails
+        self.assertGreater(out.lo_adj["second"], 0)      # would pass its own 95% interval
+        self.assertEqual(out.decision["second"], "cannot tell")
+
     def test_estimate_refuses_to_run_without_every_signature(self):
         table = "| Member | Read |\n|---|---|\n| Rishik | 2026-11-25 |\n| Nitin | |\n| Akarsh | yes |\n"
         self.assertEqual(E.unsigned(table), ["Nitin", "Akarsh"])
@@ -153,6 +171,38 @@ class DecisionTest(unittest.TestCase):
 
 
 class SimulationTest(unittest.TestCase):
+    def process(self, rho=0.5, models=("Weekday mean", "LightGBM"), seed=13, n=364):
+        rng = np.random.default_rng(seed)
+        e = np.zeros((n + 300, 3 * len(models)))
+        for t in range(1, n + 300):
+            e[t] = rho * e[t - 1] + rng.normal(0, 0.1, e.shape[1])
+        y = np.exp(rng.normal(7, 0.05, (n, 3)))
+        arrays = {m: np.stack([y * 0.08 * np.exp(e[-n:, 3 * i:3 * i + 3]), y], axis=2) for i, m in enumerate(models)}
+        return E.error_process(arrays, pd.date_range("2024-01-07", periods=n), n_rep=30)
+
+    def test_correction_of_a_nearly_nonstationary_series_is_capped(self):
+        for seed in range(3):
+            proc = self.process(rho=0.985, seed=seed)
+            for c, u in zip(proc["coef"], proc["uncorrected"]):
+                self.assertLessEqual(E.largest_root(c), max(E.MAX_ROOT, E.largest_root(u)) + 1e-9)
+
+    def test_added_shift_appears_in_the_simulated_estimates(self):
+        proc, shift = self.process(), 0.05 * (np.array(E.GROUPS) == "inside")
+        base, moved = (np.mean([p for p, _ in E.null_sims(proc, 30, n_boot=20, seed=1, shift=q)], axis=0)
+                       for q in (0.0, shift))
+        np.testing.assert_allclose((moved - base)[:, 1], 0.05, atol=1e-6)
+        self.assertTrue(((moved - base)[:, 0] > 0.012).all() and ((moved - base)[:, 0] < 0.021).all())
+        c = E.coverage_run(proc, 10, seed=1, shift=0.2)
+        self.assertTrue((c.set_index("cell").supported[["H1 Weekday mean", "H1 LightGBM"]] == 1).all())
+
+    def test_calibration_factor_is_the_95th_percentile_and_at_least_one(self):
+        half = np.ones((1, 3))                            # draws whose 95% half-width is exactly 1
+        draws = np.linspace(-1, 1, 2001)[:, None, None] * half / 0.95
+        points = np.linspace(0, 3, 1001)
+        for scale, want in ((1.0, 2.85), (0.1, 1.0)):
+            with patch.object(E, "null_sims", return_value=[(scale * p * half, draws) for p in points]):
+                np.testing.assert_allclose(E.calibrate(None, 1, 0), want, atol=0.02)
+
     def test_error_process_recovers_level_and_persistence(self):
         rng, n = np.random.default_rng(8), 364
         dates = pd.date_range("2024-01-07", periods=n)
@@ -169,6 +219,23 @@ class SimulationTest(unittest.TestCase):
         self.assertEqual(x.shape, (50, n, 6))
         self.assertAlmostEqual(x[..., 3:].mean(), np.log(0.08), delta=0.15)
         self.assertEqual(E.to_array(x[:1], 1)[0].shape, (n, 1, 3, 2))
+
+    def test_persistence_correction_moves_towards_the_truth_and_stays_stationary(self):
+        rng, n, fitted, fixed = np.random.default_rng(11), 364, [], []
+        dates = pd.date_range("2024-01-07", periods=n)
+        for _ in range(8):
+            e = np.zeros((n + 300, 3))
+            for t in range(1, n + 300):
+                e[t] = 0.9 * e[t - 1] + rng.normal(0, 0.1, 3)
+            y = np.exp(rng.normal(7, 0.05, (n, 3)))
+            proc = E.error_process({"m": np.stack([y * 0.08 * np.exp(e[-n:]), y], axis=2)}, dates, n_rep=40)
+            fitted.append(proc["uncorrected"][3:].sum(axis=1).mean())
+            fixed.append(proc["coef"][3:].sum(axis=1).mean())
+            self.assertTrue(all(E.largest_root(c) <= E.MAX_ROOT + 1e-9 for c in proc["coef"]))
+        self.assertLess(abs(np.mean(fixed) - 0.9), abs(np.mean(fitted) - 0.9))
+
+    def test_largest_root_of_a_known_process(self):
+        self.assertAlmostEqual(E.largest_root([0.8, 0.0, 0.0]), 0.8)
 
     def test_gaps_are_not_bridged(self):
         rng = np.random.default_rng(9)
@@ -196,6 +263,7 @@ class EstimateTest(unittest.TestCase):
         prim = files["g4_primary"].set_index("cell")
         for m in E.PRIMARY_MODELS:
             self.assertAlmostEqual(main.lo95[m], prim.lo95[f"H1 {m}"])
+        self.assertTrue(files["g4_unit_excess"].touch_share_2024.between(0, 1).all())
         ev = files["g4_event_windows"]
         self.assertTrue(ev[ev.window.isin(["1-7", "8-28"])].lo95.isna().all())
         self.assertTrue(ev[ev.window == "29-90"].lo95.notna().all())

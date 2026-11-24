@@ -21,7 +21,7 @@ from experiments import _clean, _rows
 from features import HOLIDAY_V2, build_features
 from ingest_tlc import RULES
 from models import LGBMModel, RidgeModel, SeasonalNaive, WeekdayClimatology
-from panel import GROUPS, OUTAGES, drop_outages, load_panel
+from panel import GROUPS, OUTAGES, drop_outages, load_exposure, load_panel
 
 TABLES = RESULTS / "tables"
 DAY = pd.Timedelta(days=1)
@@ -215,39 +215,64 @@ def tune():
 
 # ---------------------------------------------------------------- coverage simulation
 HAR = [1, 7, 28]      # yesterday, last week's mean, last four weeks' mean
+MAX_ROOT = 0.99       # largest persistence allowed after bias correction
 
 
-def error_process(arrays, dates):
+def fit_process(x, dates):
+    """Weekday means, HAR coefficients and joint residuals of a [day, series] array. Gaps are not bridged."""
+    s = pd.DataFrame(x, index=dates).reindex(pd.date_range(dates[0], dates[-1]))
+    z = s - s.groupby(s.index.dayofweek).transform("mean")
+    lagged = np.stack([z.shift(1).rolling(k).mean().to_numpy() for k in HAR], axis=2)
+    z = z.to_numpy()
+    ok = np.isfinite(z).all(axis=1) & np.isfinite(lagged).all(axis=(1, 2))
+    coef, resid = [], []
+    for j in range(z.shape[1]):
+        X = np.column_stack([np.ones(ok.sum()), lagged[ok, j]])
+        b, *_ = np.linalg.lstsq(X, z[ok, j], rcond=None)
+        coef.append(b[1:])
+        resid.append(z[ok, j] - X @ b)
+    resid = np.column_stack(resid)
+    return {"coef": np.array(coef), "resid": resid - resid.mean(axis=0),
+            "weekday": s.groupby(s.index.dayofweek).mean().to_numpy()}
+
+
+def largest_root(coef):
+    """Modulus of the largest autoregressive root of one series; below 1 means stationary."""
+    phi = np.zeros(max(HAR))
+    for c, k in zip(coef, HAR):
+        phi[:k] += c / k
+    return np.abs(np.roots(np.r_[1, -phi])).max()
+
+
+def error_process(arrays, dates, n_rep=200, seed=0):
     """Fit the daily process that coverage is simulated from.
 
     State: log actual by group, then log(abs error / actual) by model and group. Each series has weekday
     means and its own autoregression on HAR means; residual days are resampled jointly, so dependence
-    between groups and models is kept. Days removed from the panel leave gaps, which are not bridged."""
+    between groups and models is kept. Least squares understates persistence in one year of data, so the
+    coefficients get a bootstrap bias correction, shrunk where it would push the root above MAX_ROOT."""
     first = next(iter(arrays.values()))
     x = np.column_stack([np.log(first[:, :, 1])] + [np.log(a[:, :, 0] / a[:, :, 1]) for a in arrays.values()])
-    s = pd.DataFrame(x, index=dates).reindex(pd.date_range(dates[0], dates[-1]))
-    dow = s.groupby(s.index.dayofweek).transform("mean")
-    z = s - dow
-    lagged = [z.shift(1).rolling(k).mean() for k in HAR]
-    ok = np.isfinite(z).all(axis=1) & np.isfinite(lagged[-1]).all(axis=1)
-    coef, resid = [], []
-    for j in z:
-        X = np.column_stack([np.ones(ok.sum())] + [g.loc[ok, j] for g in lagged])
-        b, *_ = np.linalg.lstsq(X, z.loc[ok, j].to_numpy(), rcond=None)
-        coef.append(b)
-        resid.append(z.loc[ok, j].to_numpy() - X @ b)
-    resid = np.column_stack(resid)
-    weekday = s.groupby(s.index.dayofweek).mean().to_numpy()
-    return {"coef": np.array(coef), "resid": resid - resid.mean(axis=0), "weekday": weekday, "models": list(arrays)}
+    proc = {**fit_process(x, dates), "models": list(arrays)}
+    sunday = pd.date_range("2023-01-01", periods=len(dates))
+    sims = simulate(proc, n_rep, len(dates), np.random.default_rng(seed))
+    bias = np.mean([fit_process(q, sunday)["coef"] for q in sims], axis=0) - proc["coef"]
+    coef = proc["coef"].copy()
+    for j, c in enumerate(proc["coef"]):
+        share = 1.0
+        while share > 0 and largest_root(c - share * bias[j]) > MAX_ROOT:
+            share = round(share - 0.05, 2)
+        coef[j] = c - max(share, 0.0) * bias[j]
+    return {**proc, "coef": coef, "uncorrected": proc["coef"]}
 
 
-def simulate(proc, n_sim, days, rng, burn=200):
+def simulate(proc, n_sim, days, rng, burn=1000):
     """[sim, day, series] draws starting on a Sunday; all sims share one distribution, so the truth is zero."""
     coef, k = proc["coef"], proc["coef"].shape[0]
     z = np.zeros((n_sim, burn + days, k))
     pick = rng.integers(0, len(proc["resid"]), size=(n_sim, burn + days))
     for t in range(max(HAR), burn + days):
-        mean = sum(coef[:, 1 + i] * z[:, t - lag:t].mean(axis=1) for i, lag in enumerate(HAR))
+        mean = sum(coef[:, i] * z[:, t - lag:t].mean(axis=1) for i, lag in enumerate(HAR))
         z[:, t] = mean + proc["resid"][pick[:, t]]
     dow = (6 + np.arange(days)) % 7
     return z[:, burn:] + proc["weekday"][dow]
@@ -344,7 +369,11 @@ def coverage(n_sim=1000):
         for arm in ("2022-23", "2023-24"):
             proc = pre_policy_process(fr, wide, group, arm, h)
             procs[h, arm] = proc, calibrate(proc, n_sim, seed=1)
-            print(h, arm, "largest AR sum", proc["coef"][:, 1:].sum(axis=1).max().round(2), flush=True)
+            print(h, arm, "persistence of primary models, fitted -> corrected", flush=True)
+            for i, m in enumerate(proc["models"]):
+                if m in PRIMARY_MODELS:
+                    at = slice(len(GROUPS) * (i + 1), len(GROUPS) * (i + 2))
+                    print("  ", m, *(proc[c][at].sum(axis=1).round(2) for c in ("uncorrected", "coef")), flush=True)
         worst = np.maximum(procs[h, "2022-23"][1], procs[h, "2023-24"][1])
         factors += [{"h": h, "model": m, "estimand": e, "factor_2022-23": procs[h, "2022-23"][1][i, j],
                      "factor_2023-24": procs[h, "2023-24"][1][i, j], "factor": worst[i, j]}
@@ -405,6 +434,7 @@ def event_rows(control, treatment, group, keys):
 def estimate():
     require_signoff()
     hp, factors = load_tuned(), load_factors()
+    touch = load_exposure()["touch_share_2024"]          # secondary exposure; single zones only
     m_rows, e_rows, w_rows, u_rows, s_rows, pseudo, primary = [], [], [], [], [], [], {}
     for rule in RULES:
         wide, group = load_panel(rule, "zone")
@@ -426,6 +456,7 @@ def estimate():
             for (model, unit), t in arms[TREATMENT].groupby(["model", "segment"]):
                 c = arms[CONTROL][(arms[CONTROL].model == model) & (arms[CONTROL].segment == unit)]
                 u_rows.append({**keys, "model": model, "unit": unit, "group": group[unit],
+                               "touch_share_2024": touch.get(int(unit[1:])) if unit[1:].isdigit() else np.nan,
                                "excess": metrics(t.y, t.yhat)["WAPE"] - metrics(c.y, c.yhat)["WAPE"]})
             if rule == PRIMARY_RULE and h == PRIMARY_H:
                 for name in PRIMARY_MODELS:

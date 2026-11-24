@@ -130,7 +130,7 @@ and the PR lists what was not verified.
 
 ### Gate 4, in order
 Steps 1, 2 and 4 are done. After sign-off, run `python src/e1_transitions.py estimate` (steps 5-7).
-1. **Coverage simulation** on pre-policy data with no shift. Plain intervals covered 62-68% (weekday mean) and 89-92%
+1. **Coverage simulation** on pre-policy data with no shift. Plain intervals covered 44-48% (weekday mean) and 82-92%
    (LightGBM), so intervals are widened by the factors in `g4_calibration.csv`. Commands: `coverage`, `power`.
 2. **Tests with synthetic data:** windows start on Sunday, match by weekday and have 364 target days; training ends at
    first target - `h` and spans 364 days; the contrast recovers an injected shift and is near zero without one.
