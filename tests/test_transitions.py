@@ -1,0 +1,205 @@
+"""Gate 4 design on synthetic data: windows, origins, contrasts, Holm decisions, sign-off guard."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import e1_transitions as E
+from models import LGBMModel, WeekdayClimatology
+
+DAYS = pd.Timedelta(days=1)
+GROUP = {"z1": "inside", "z2": "adjacent", "z3": "outside", "z4": "outside"}
+
+
+def noise_arm(rng, scale=(0.10, 0.10, 0.10), n=364):
+    """[day, group, (abs error, actual)] with independent days."""
+    y = rng.normal(1000, 50, (n, 3))
+    return np.stack([np.abs(rng.normal(0, 1, (n, 3))) * 1000 * np.array(scale), y], axis=2)
+
+
+class DesignTest(unittest.TestCase):
+    def test_arms_start_on_sunday_with_matched_weekdays(self):
+        for first in E.ARMS.values():
+            self.assertEqual(first.day_of_week, 6)
+        self.assertEqual(E.target_range(E.ARMS[E.CONTROL])[1], pd.Timestamp("2025-01-04"))
+        self.assertEqual(E.target_range(E.ARMS["2025-26"], E.SHORT_DAYS)[1], pd.Timestamp("2026-08-31"))
+
+    def test_no_window_crosses_its_cutoff_and_training_is_equal_length(self):
+        for first in E.ARMS.values():
+            for h in E.HORIZONS:
+                start, end = E.train_range(first, h)
+                self.assertEqual(end, first - h * DAYS)
+                self.assertEqual((end - start).days + 1, 364)
+        self.assertLess(E.target_range(E.ARMS[E.CONTROL])[1], E.ARMS[E.TREATMENT])
+
+    def test_fit_sees_no_label_after_the_first_origin(self):
+        wide = pd.DataFrame(100.0, index=pd.date_range("2022-06-01", "2025-01-31"), columns=list(GROUP))
+        seen = []
+
+        class Spy(WeekdayClimatology):
+            def fit(self, df):
+                seen.append((df.date.min(), df.date.max()))
+                return super().fit(df)
+
+        first = pd.Timestamp("2024-01-07")
+        for h in E.HORIZONS:
+            pred = E.predict_arm(E.frames(wide, h), wide, first, h, [(Spy(), "calendar")])
+            self.assertEqual(seen[-1], E.train_range(first, h))
+            self.assertEqual((pred.date.min(), pred.date.max()), E.target_range(first))
+        with self.assertRaises(ValueError):          # an arm that runs out of data must not be shortened silently
+            E.predict_arm(E.frames(wide, 1), wide, first + 28 * DAYS, 1, [(Spy(), "calendar")])
+
+    def test_changing_targets_cannot_change_a_frozen_forecast(self):
+        rng = np.random.default_rng(0)
+        idx = pd.date_range("2022-06-01", "2024-12-31")
+        wide = pd.DataFrame(rng.poisson(300, (len(idx), 4)).astype(float), index=idx, columns=list(GROUP))
+        first, hp = pd.Timestamp("2024-01-07"), {"ridge_alpha": 10, "lgbm_leaves": 7, "lgbm_trees": 10}
+        later = wide.copy()
+        later.loc[first:] *= 3
+        for h in E.HORIZONS:                 # the first h targets read nothing on or after the first target
+            a, b = (E.predict_arm(E.frames(w, h), w, first, h, E.zoo(h, hp), days=h).yhat for w in (wide, later))
+            np.testing.assert_allclose(a, b)
+
+
+class EstimandTest(unittest.TestCase):
+    def test_daily_array_matches_direct_wape(self):
+        rng = np.random.default_rng(1)
+        dates = pd.date_range("2024-01-07", periods=40)
+        pred = pd.DataFrame([(d, u) for d in dates for u in GROUP], columns=["date", "segment"])
+        pred["y"], pred["yhat"] = rng.uniform(50, 150, len(pred)), rng.uniform(50, 150, len(pred))
+        w = E.arm_wape(E.daily_array(pred, GROUP), np.ones((1, 40)))[0]
+        for value, keep in zip(w, (list(GROUP), ["z1"], ["z2"], ["z3", "z4"])):
+            q = pred[pred.segment.isin(keep)]
+            self.assertAlmostEqual(value, (q.yhat - q.y).abs().sum() / q.y.sum())
+
+    def test_contrast_recovers_an_injected_inside_shift(self):
+        rng = np.random.default_rng(2)
+        c, t = noise_arm(rng), noise_arm(rng)
+        t = t.copy()
+        t[:, E.IN, 0] += 0.05 * t[:, E.IN, 1]
+        point, draws = E.excess(c, t, n_boot=500)
+        lo, hi = E.interval(draws[:, 1])
+        self.assertTrue(lo < 0.05 < hi and lo > 0)
+        lo, hi = E.interval(draws[:, 0])
+        self.assertTrue(lo < 0.05 / 3 < hi)
+        self.assertAlmostEqual(point[2], 0, delta=0.02)
+
+    def test_identical_arms_give_exactly_zero_point_estimates(self):
+        c = noise_arm(np.random.default_rng(3))
+        np.testing.assert_allclose(E.excess(c, c, n_boot=50)[0], 0, atol=1e-12)
+
+    def test_intervals_cover_zero_for_independent_days(self):
+        rng, hits = np.random.default_rng(4), []
+        for s in range(150):
+            _, d = E.excess(noise_arm(rng), noise_arm(rng), block=7, n_boot=400, seed=s)
+            lo, hi = np.percentile(d, [2.5, 97.5], axis=0)
+            hits.append((lo <= 0) & (hi >= 0))
+        self.assertTrue((np.mean(hits, axis=0) > 0.88).all())
+
+    def test_extra_model_axis_gives_the_same_numbers(self):
+        rng = np.random.default_rng(5)
+        arms = [np.stack([noise_arm(rng), noise_arm(rng)], axis=1) for _ in range(2)]
+        point, draws = E.excess(*arms, n_boot=60)
+        for m in range(2):
+            p, d = E.excess(arms[0][:, m], arms[1][:, m], n_boot=60)
+            np.testing.assert_allclose(point[m], p)
+            np.testing.assert_allclose(draws[:, m], d)
+
+    def test_resampling_uses_whole_days_in_blocks(self):
+        w = E.resample_weights(364, 28, 20, np.random.default_rng(0))
+        self.assertTrue((w.sum(axis=1) == 364).all())
+
+    def test_widening_keeps_the_estimate_and_scales_the_interval(self):
+        d = np.random.default_rng(6).normal(1, 1, 4000)
+        a, b = E.interval(d), E.interval(E.widen(1.0, d, 2.0))
+        np.testing.assert_allclose(b - 1, 2 * (a - 1))
+
+
+class DecisionTest(unittest.TestCase):
+    def test_protocol_outcomes(self):
+        self.assertEqual(E.decide(0.03, 0.06), "supported")
+        self.assertEqual(E.decide(0.005, 0.015), "supported, small")
+        self.assertEqual(E.decide(-0.01, 0.015), "not supported")
+        self.assertEqual(E.decide(-0.06, -0.01), "not supported")
+        self.assertEqual(E.decide(-0.01, 0.05), "cannot tell")
+        self.assertEqual(E.decide(0.03, 0.06, stopped=True), "cannot tell")
+
+    def test_holm_orders_by_p_value_and_stops_at_the_first_failure(self):
+        z = np.random.default_rng(7).normal(0, 1, 4000)
+        cells = {n: (m, m + 0.01 * z) for n, m in {"a": 0.0, "b": 0.10, "c": 0.02, "d": 0.005}.items()}
+        out = E.holm(cells).set_index("cell")
+        self.assertEqual(list(out.index), list("abcd"))
+        self.assertEqual(out.decision["b"], "supported")
+        # c is significant alone (z = 2) but not at the Holm level, so testing stops there.
+        self.assertGreater(out.lo95["c"], 0)
+        self.assertEqual(out.decision["c"], "cannot tell")
+        width = (out.hi_adj - out.lo_adj) / (out.hi95 - out.lo95)
+        self.assertGreater(width["b"], width["c"])
+        self.assertAlmostEqual(width["a"], 1.0)
+
+    def test_estimate_refuses_to_run_without_every_signature(self):
+        table = "| Member | Read |\n|---|---|\n| Rishik | 2026-11-25 |\n| Nitin | |\n| Akarsh | yes |\n"
+        self.assertEqual(E.unsigned(table), ["Nitin", "Akarsh"])
+        self.assertEqual(E.unsigned(table.replace("| Nitin | |", "| Nitin | 2026-11-25 |").replace("yes", "2026-11-25")), [])
+        with patch.object(E, "unsigned", return_value=["Akarsh"]), patch.object(E, "load_panel") as load:
+            with self.assertRaises(SystemExit):
+                E.estimate()
+            load.assert_not_called()
+
+
+class SimulationTest(unittest.TestCase):
+    def test_error_process_recovers_level_and_persistence(self):
+        rng, n = np.random.default_rng(8), 364
+        dates = pd.date_range("2024-01-07", periods=n)
+        e = np.zeros((n, 3))
+        for t in range(1, n):
+            e[t] = 0.6 * e[t - 1] + rng.normal(0, 0.2, 3)
+        y = np.exp(rng.normal(7, 0.05, (n, 3)))
+        arm = np.stack([y * 0.08 * np.exp(e), y], axis=2)
+        proc = E.error_process({"m": arm}, dates)
+        x = E.simulate(proc, 50, n, rng)
+        z = x[..., 3:] - proc["weekday"][(6 + np.arange(n)) % 7][:, 3:]
+        rho = (z[:, 1:] * z[:, :-1]).mean(axis=(0, 1)) / (z ** 2).mean(axis=(0, 1))
+        np.testing.assert_allclose(rho, 0.6, atol=0.15)
+        self.assertEqual(x.shape, (50, n, 6))
+        self.assertAlmostEqual(x[..., 3:].mean(), np.log(0.08), delta=0.15)
+        self.assertEqual(E.to_array(x[:1], 1)[0].shape, (n, 1, 3, 2))
+
+    def test_gaps_are_not_bridged(self):
+        rng = np.random.default_rng(9)
+        dates = pd.date_range("2023-01-08", periods=364).delete([256, 257])
+        arm = np.exp(rng.normal(0, 0.1, (362, 3, 2)))
+        proc = E.error_process({"m": arm}, dates)
+        self.assertLess(len(proc["resid"]), 364 - 28 - 2 - 27)
+        self.assertTrue(np.isfinite(proc["coef"]).all())
+
+
+class EstimateTest(unittest.TestCase):
+    def test_estimate_runs_end_to_end_on_synthetic_demand(self):
+        rng, idx = np.random.default_rng(10), pd.date_range("2021-10-01", "2026-08-31")
+        wide = pd.DataFrame(rng.poisson(300, (len(idx), 4)).astype(float), index=idx, columns=list(GROUP))
+        small = lambda h, hp, extra=(): [(WeekdayClimatology(), "calendar"),
+                                         (LGBMModel(n_estimators=5, extra=extra), "lags")]
+        factors = {(1, m, e): 1.5 for m in E.PRIMARY_MODELS for e in E.ESTIMANDS}
+        with tempfile.TemporaryDirectory() as t, patch.object(E, "TABLES", Path(t)),                 patch.object(E, "require_signoff"), patch.object(E, "load_tuned", return_value={}),                 patch.object(E, "load_factors", return_value=factors), patch.object(E, "zoo", small),                 patch.object(E, "HORIZONS", [1]), patch.object(E, "RULES", ["inclusive"]),                 patch.object(E, "load_panel", side_effect=lambda *a, **k: (wide, GROUP)):
+            E.estimate()
+            files = {p.stem: pd.read_csv(p) for p in Path(t).glob("*.csv")}
+        self.assertEqual(set(files), {"g4_metrics", "g4_excess", "g4_event_windows", "g4_unit_excess",
+                                      "g4_sensitivity", "g4_pseudo_cutoffs", "g4_primary"})
+        self.assertEqual(len(files["g4_primary"]), 4)
+        main = files["g4_excess"].query("comparison == 'primary' and block == 28 and estimand == 'H1'").set_index("model")
+        prim = files["g4_primary"].set_index("cell")
+        for m in E.PRIMARY_MODELS:
+            self.assertAlmostEqual(main.lo95[m], prim.lo95[f"H1 {m}"])
+        ev = files["g4_event_windows"]
+        self.assertTrue(ev[ev.window.isin(["1-7", "8-28"])].lo95.isna().all())
+        self.assertTrue(ev[ev.window == "29-90"].lo95.notna().all())
+
+
+if __name__ == "__main__":
+    unittest.main()

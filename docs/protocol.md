@@ -57,14 +57,17 @@ Known data problems:
 - Sensitivity: 2022→23 from 2023-01-08 (COVID recovery; outage days contribute nothing to either sum).
 - Descriptive only: 2025→26 from 2026-01-04, to August 31; other years are also cut to that span.
 - Models are frozen. Lagged models may read demand observed up to the origin.
-- Event windows: days 1-7, 8-28, 29-90, 91-364. Windows under 28 days have point estimates only.
+- Event windows: days 1-7, 8-28, 29-90, 91-364. Windows under 28 days have point estimates only; 29-90 uses 7-day
+  blocks. Event-window intervals are not calibrated (see below) and are descriptive.
 - The old 65-day before/after design is a diagnostic: half-widths 4-14 pp.
 
 ## Models and tuning
 Seasonal naive, weekday mean, calendar Ridge, lagged Ridge, lagged LightGBM and normalized variants. Horizons 1, 7, 28 days.
 Zone panels use log1p. Features: original set; holiday-v2 is a sensitivity check because it was chosen on 2025-26 errors.
-Tuning: validate on October 2023, training ends October 1, 2023 - h, on the zone panel with the primary rule, averaged over
+Tuning: validate on October 2023, training on the 364 days ending October 1, 2023 - h, on the zone panel with the primary rule, averaged over
 horizons. Ridge alpha 10, 100, 300, 1000, 3000, 10000; LightGBM leaves 7, 15, 31 and trees 200, 400. One setting for both arms.
+Result: Ridge 10, LightGBM 31 leaves / 400 trees (`g4_tuning.csv`). Both are at a grid edge. A wider grid was checked on the
+same month: Ridge is flat below 10, and LightGBM gains at most 0.2 pp of WAPE. The grid was left as written.
 The control evaluation starts after the validation month.
 
 ## Estimands
@@ -77,12 +80,28 @@ The control evaluation starts after the validation month.
 
 ## Uncertainty and decision rule
 - Block bootstrap over days, 28-day blocks, 2,000 draws, all units together, arms independent. 7-day blocks as a check.
-- Intervals describe day-to-day noise only. With few yearly transitions they cannot describe year-to-year variation,
-  so pre-policy pseudo-cutoffs (targets end before 2024-12-29) are shown next to them.
+- **Calibration.** The plain bootstrap is too narrow. On simulated data without any change (daily error process fitted to
+  the 2022-23 and 2023-24 arms, targets to 2024-12-28, 1,000 simulations) its 95% intervals covered zero 62-68% of the
+  time for weekday mean and 89-92% for LightGBM. Longer blocks did not fix it. Intervals for 364-day, 28-day-block
+  comparisons are therefore widened around the estimate by a fixed factor per model, horizon and estimand
+  (`g4_calibration.csv`, the larger of the two years, never below 1). On fresh simulations coverage is then 93-96%
+  (`g4_coverage.csv`), and the chance of any false "supported" among the four cells falls from 25% to 3-4%. Other intervals are marked uncalibrated. Factors from the inclusive rule are used for all rules.
+- **Limits of the calibration.** The error process comes from one year at a time and understates slow drift. Intervals
+  describe variation within a year. If whole years differ at random by 10% in error level, LightGBM H1 intervals cover
+  only 56-66%; H2 is hardly affected when the year effect is common to all zones.
+- With few yearly transitions, year-to-year variation cannot be estimated, so pre-policy pseudo arms are shown next to
+  the results: first targets every 28 days from 2023-01-08, 364 target days ending by 2024-12-28. They overlap, so their
+  spread understates it.
+- Holm: cells are ordered by two-sided bootstrap p-value (from the calibrated draws); the k-th smallest of four gets the
+  1 - 0.05 / (4 - k + 1) interval; testing stops at the first interval covering zero, and later cells cannot be called
+  different from zero.
 - Equivalence margin: 2 pp. **Supported:** adjusted interval above 0. **Not supported:** interval within ±2 pp, or
   below 0. **Cannot tell:** anything else. Intervals above 0 but inside ±2 pp are "supported, small".
-- Measured 95% half-widths, zone panel, inclusive, h = 1 (legacy settings, 1,000 draws): H1 2.9 pp weekday mean,
-  1.3 pp LightGBM; H2 1.9 and 1.7 pp. Detectable at 80% power is about 1.4 times these, before Holm.
+- Simulated 95% half-widths after calibration, zone panel, inclusive, h = 1: LightGBM H1 1.1-1.3 pp and H2 1.7-1.8 pp;
+  weekday mean H1 6-8 pp and H2 7-9 pp. The first draft gave 2.9 (H1) and 1.9 (H2) for weekday mean; those were too narrow.
+- Power after Holm (`g4_power.csv`, 300 simulations): a 2 pp H1 shift is found for LightGBM 72-83% of the time, a 3 pp H2
+  shift 81-86%. Weekday mean finds a 10 pp shift 60-79% of the time and a 5 pp shift 19-24%. With no change, LightGBM reaches
+  "not supported" for H1 in 52-71% of simulations and for H2 in 13-23%; weekday mean is almost always "cannot tell".
 
 ## Added after seeing data
 Not in the proposal: count rules, Flex Fare split, outage repair, exposure share, extra transitions, September 2026.
@@ -98,3 +117,8 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 
 ## Log
 - 2026-11-23: first draft.
+- 2026-11-24, before sign-off and before any H1 or H2 estimate: coverage simulation run on pre-policy data. Added interval
+  calibration, its limits, power, the exact Holm procedure, pseudo-arm definition, event-window blocks and the tuning result
+  and training length. Corrected the half-widths of the first draft.
+  **Open question for the team:** keep weekday mean among the primary cells, given its low power, or report it as
+  secondary and test LightGBM only (two cells)? The draft keeps all four.

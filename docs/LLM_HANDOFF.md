@@ -49,7 +49,8 @@ The research question and H1-H4 are as proposed. The raw data showed problems th
   keep Ridge 300 and 15 / 200 so they stay comparable with the reports. Gate 4 tunes again.
 
 ### Status
-Gates 0-3 (lock, data, panels, exposure) are built. Gate 4 onward is not started.
+Gates 0-3 (lock, data, panels, exposure) are built. For Gate 4, code, tests, tuning and the coverage simulation exist
+(`src/e1_transitions.py`); the `estimate` command stays locked until sign-off. Gate 5 onward is not started.
 **Under the new design, no excess-degradation (H1) or exposure-contrast (H2) estimate has been computed.**
 
 ---
@@ -57,7 +58,7 @@ Gates 0-3 (lock, data, panels, exposure) are built. Gate 4 onward is not started
 ## Part 2. Rules for LLM assistants
 
 ### Stop and ask a human first
-1. **Gate 4 before sign-off.** If any name in the sign-off table of `docs/protocol.md` is blank, do not compute, print or
+1. **Gate 4 before sign-off.** `e1_transitions.py estimate` refuses to run; do not bypass it. If any name in the sign-off table of `docs/protocol.md` is blank, do not compute, print or
    plot H1 or H2 point estimates. Never fill in the table yourself. Interval widths and simulated data are fine.
 2. **The September 2026 holdout.** Do not download, open or score it before Gate 8, and score it only once then.
    Use `--end 2026-08` in every command that writes to `data/raw`: a September file there would silently enter the panel.
@@ -120,7 +121,7 @@ and the PR lists what was not verified.
 
 | Gate | Work | New files |
 |---|---|---|
-| 4 | E1 and E2 core: H1, H2 | `src/e1_transitions.py`, `tests/test_transitions.py` |
+| 4 | E1 and E2 core: H1, H2 (code ready, estimates locked) | `src/e1_transitions.py`, `tests/test_transitions.py` |
 | 5 | Error causes: level vs pattern (bias removed), by channel, count rule and exposure. Descriptive | `src/error_causes.py` |
 | 6 | E3 adaptation: frozen, weekly full retrain, sliding 4/12/26/52 weeks, policy-aware, drift-triggered, fine-tuning; recovery curve on later unseen weeks | `src/adaptation.py` |
 | 6 | E4 drift: KS, MMD, Page-Hinkley, ADWIN. Thresholds from 2023 only; 2024 false alarms; delay after Jan 5, 2025. Report alarms around Dec 30 - Jan 1 apart, since recording changed then | `src/drift.py` |
@@ -128,7 +129,9 @@ and the PR lists what was not verified.
 | 8 | Score September 2026 once; "changes from the proposal" table; final report (due Dec 1, 2026) | report |
 
 ### Gate 4, in order
-1. **Coverage simulation** on pre-policy data with no shift: 95% intervals should cover near 95%. Report the actual rate.
+Steps 1, 2 and 4 are done. After sign-off, run `python src/e1_transitions.py estimate` (steps 5-7).
+1. **Coverage simulation** on pre-policy data with no shift. Plain intervals covered 62-68% (weekday mean) and 89-92%
+   (LightGBM), so intervals are widened by the factors in `g4_calibration.csv`. Commands: `coverage`, `power`.
 2. **Tests with synthetic data:** windows start on Sunday, match by weekday and have 364 target days; training ends at
    first target - `h` and spans 364 days; the contrast recovers an injected shift and is near zero without one.
 3. **Check sign-off.** Stop here if the table is not complete.
@@ -151,7 +154,8 @@ yhat = model.predict(test, wide)
 ```
 
 ### Open items for people
-- Agree on `inclusive` as primary, the 2 pp margin and the four primary cells, then sign `docs/protocol.md`.
+- Agree on `inclusive` as primary, the 2 pp margin, interval calibration and the primary cells (keep weekday mean, or
+  LightGBM only?), then sign `docs/protocol.md` with a YYYY-MM-DD date. Each member signs their own row.
 - Open the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
   and confirm that `payment_type = 0` is Flex Fare. This was taken from a search result only.
 - Nobody knows why some Flex Fare rows have negative fares. Use the rules to bound it; do not invent a reason.

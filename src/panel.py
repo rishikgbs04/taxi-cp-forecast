@@ -64,18 +64,26 @@ def zone_units(zone_day: pd.DataFrame, group: pd.Series, rule="published") -> pd
     return pd.Series({z: f"z{z}" if mean.get(z, 0.0) >= MIN_TRIPS else f"pooled_{g}" for z, g in group.items()})
 
 
-def load_panel(rule="published", unit="segment", repair=True):
-    """Return (wide, unit -> exposure group), outages repaired by default."""
-    wide, mapping = _load(rule, unit)
+def load_panel(rule="published", unit="segment", repair=True, groups="geofence"):
+    """Return (wide, unit -> exposure group), outages repaired by default.
+
+    groups="mta" uses the official MTA zone list as the inside group (sensitivity check).
+    """
+    wide, mapping = _load(rule, unit, groups)
     return (repair_outages(wide) if repair else wide), mapping
 
 
-def _load(rule, unit):
+def _load(rule, unit, groups):
     if unit == "segment":
         long = pd.read_parquet(PROCESSED / "segment_day.parquet")
         return _wide(long, "segment", rule, SEGMENTS), {s: s for s in SEGMENTS}
     long = pd.read_parquet(PROCESSED / "zone_day.parquet")
-    group = load_exposure()["group"]
+    exposure = load_exposure()
+    group = exposure["group"]
+    if groups == "mta":
+        group = group.mask(group.eq("inside"), "adjacent").mask(exposure["in_mta_list"], "inside")
+    elif groups != "geofence":
+        raise ValueError(f"unknown groups {groups}")
     # Zones without a polygon in the shapefile count as outside.
     group = group.reindex(sorted(set(group.index) | set(long.PULocationID))).fillna("outside")
     if unit == "group":
