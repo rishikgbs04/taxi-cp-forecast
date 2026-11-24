@@ -66,8 +66,8 @@ def bootstrap_error_ci(pred: pd.DataFrame, reference: pd.DataFrame | None = None
             raise ValueError("Predictions must have unique, nonempty date/segment keys")
         frame = frame.sort_values(["date", "segment"]).reset_index(drop=True)
         values = frame[["y", "yhat"]].to_numpy(float)
-        if not np.isfinite(values).all() or (frame.y <= 0).any():
-            raise ValueError("Predictions must be finite with positive actuals")
+        if not np.isfinite(values).all() or (frame.y < 0).any() or frame.y.sum() <= 0:
+            raise ValueError("Predictions must be finite with non-negative actuals and a positive total")
         return frame
 
     pred = prepare(pred)
@@ -81,6 +81,7 @@ def bootstrap_error_ci(pred: pd.DataFrame, reference: pd.DataFrame | None = None
                 .groupby("date")[["ae", "error", "y"]].sum().sort_index())
 
     daily = daily_errors(pred)
+    daily.index = pd.DatetimeIndex(daily.index).as_unit("ns")
     if not daily.index.equals(pd.date_range(daily.index.min(), daily.index.max(), freq="D")):
         raise ValueError("Block bootstrap requires consecutive daily observations")
     if len(daily) < min_blocks * block:
