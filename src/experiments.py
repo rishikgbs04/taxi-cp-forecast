@@ -101,10 +101,14 @@ def summarize(pred, by):
 
 # ---------------------------------------------------------------- E0
 def e0_tune(fc):
-    """Pick ridge alpha / LightGBM size on Oct 2024 (train <= Sep 2024), averaged over horizons."""
-    tr, va = (None, pd.Timestamp("2024-09-30")), {"val": (pd.Timestamp("2024-10-01"), pd.Timestamp("2024-10-31"))}
+    """Pick ridge alpha / LightGBM size on Oct 2024, averaged over horizons.
+    Training ends at the first validation target's h-step origin. The result is recorded in
+    e0_*_origin_safe files; legacy tables keep the settings in e0_selected_hparams.json, which
+    were selected before this boundary was corrected."""
+    va = {"val": (pd.Timestamp("2024-10-01"), pd.Timestamp("2024-10-31"))}
     res = []
     for h in HORIZONS:
+        tr = (None, va["val"][0] - pd.Timedelta(days=h))
         for a in [1, 10, 100, 300, 1000]:
             for norm in [False, True]:
                 p = fit_predict(fc, h, tr, va, [(RidgeModel(alpha=a, normalize=norm), "norm" if norm else "lags")])
@@ -117,13 +121,12 @@ def e0_tune(fc):
                     res.append({"family": "lgbm", "param": f"{nl}/{ne}", "norm": norm, "h": h,
                                 "WAPE": metrics(p.y, p.yhat)["WAPE"]})
     res = pd.DataFrame(res)
-    res.to_csv(TABLES / "e0_tuning.csv", index=False)
+    res.to_csv(TABLES / "e0_tuning_origin_safe.csv", index=False)
     avg = res.groupby(["family", "param"])["WAPE"].mean()
-    HP["ridge_alpha"] = float(avg["ridge"].idxmin())
     nl, ne = avg["lgbm"].idxmin().split("/")
-    HP["lgbm_leaves"], HP["lgbm_trees"] = int(nl), int(ne)
-    json.dump(HP, open(TABLES / "e0_selected_hparams.json", "w"), indent=2)
-    print("E0 selected", HP)
+    selected = {"ridge_alpha": float(avg["ridge"].idxmin()), "lgbm_leaves": int(nl), "lgbm_trees": int(ne)}
+    json.dump(selected, open(TABLES / "e0_selected_origin_safe.json", "w"), indent=2)
+    print("E0 origin-safe selection", selected)
 
 
 # ---------------------------------------------------------------- E1 / E1b
@@ -153,7 +156,8 @@ def e1_cutoffs(fc):
     for name, (cut, tstart, _) in CUTOFFS.items():
         sp = cutoff_split(cut, train_start=tstart)
         for h in HORIZONS:
-            p = fit_predict(fc, h, sp["train"], {"pre": sp["pre"], "post": sp["post"]})
+            train = (sp["train"][0], sp["pre"][0] - pd.Timedelta(days=h))  # labels known at the first origin
+            p = fit_predict(fc, h, train, {"pre": sp["pre"], "post": sp["post"]})
             p["cutoff"] = name
             preds.append(p)
     pred = pd.concat(preds, ignore_index=True)
@@ -245,5 +249,6 @@ if __name__ == "__main__":
     wide = load_daily()
     fc = FeatureCache(wide)
     e0_tune(fc)
+    load_hparams()
     e1_cutoffs(fc); print(f"E1 done {time.time()-t0:.0f}s")
     e2_walkforward(fc); print(f"E2 done {time.time()-t0:.0f}s")
