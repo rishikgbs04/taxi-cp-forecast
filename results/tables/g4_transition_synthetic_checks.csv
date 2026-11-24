@@ -1,0 +1,7 @@
+scenario,h,target_days,synthetic_H1_WAPE,synthetic_H1_Bias,synthetic_H2_WAPE,synthetic_H2_Bias,expected_H1_WAPE,expected_H2_WAPE,passed
+no shift,1,364,0.0,0.0,0.0,0.0,0.0,0.0,True
+inside demand +25%,1,364,0.04,-0.04,0.2,-0.2,0.04,0.2,True
+no shift,7,364,0.0,0.0,0.0,0.0,0.0,0.0,True
+inside demand +25%,7,364,0.04,-0.04,0.2,-0.2,0.04,0.2,True
+no shift,28,364,0.0,0.0,0.0,0.0,0.0,0.0,True
+inside demand +25%,28,364,0.04,-0.04,0.2,-0.2,0.04,0.2,True

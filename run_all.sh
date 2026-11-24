@@ -17,3 +17,5 @@ python tests/test_event_time.py
 python tests/test_normalization_ablation.py
 python tests/test_anomaly_iteration.py
 python tests/test_panel.py
+python tests/test_coverage_simulation.py
+python tests/test_transitions.py
