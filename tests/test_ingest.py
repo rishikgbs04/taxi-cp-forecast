@@ -13,12 +13,19 @@ def make_month(path, ym, n=2000, seed=0):
     df = pd.DataFrame({
         "tpep_pickup_datetime": pu, "tpep_dropoff_datetime": pu + pd.to_timedelta(dur, unit="s"),
         "PULocationID": rng.integers(1, 264, n).astype("int32"), "DOLocationID": rng.integers(1, 264, n).astype("int32"),
-        "trip_distance": dur / 3600 * 10.0, "fare_amount": 15.0})
+        "trip_distance": dur / 3600 * 10.0, "fare_amount": 15.0, "VendorID": 2, "payment_type": 1})
     df.loc[:9, "trip_distance"] = 0.0                                        # 10 invalid distances
     df.loc[10:14, "tpep_pickup_datetime"] = start - pd.Timedelta(days=3)     # 5 outside file month
     df.loc[10:14, "tpep_dropoff_datetime"] = start - pd.Timedelta(days=3) + pd.Timedelta(minutes=10)
-    df.to_parquet(path)
-    return n - 15
+    df.loc[20:29, ["fare_amount", "payment_type"]] = [-5.0, 0]               # 10 unpaired negative flex fares
+    twin = df.loc[30:33].assign(fare_amount=-15.0, payment_type=0)           # 4 paired reversals
+    refund = df.loc[40:42].assign(fare_amount=-15.0, payment_type=4)         # 3 ordinary refunds
+    df.loc[50:55, "payment_type"] = 0                                        # 6 positive flex fares
+    df.loc[60:67, ["payment_type", "trip_distance"]] = [0, 0.0]              # 8 flex fares, distance missing
+    shadow = df.loc[70:71].assign(payment_type=0, trip_distance=0.0)         # 2 duplicates of counted trips
+    reversal = df.loc[60:61].assign(fare_amount=-15.0)                       # 2 reversals of those
+    pd.concat([df, twin, refund, shadow, reversal]).to_parquet(path)
+    return n - 33
 
 with tempfile.TemporaryDirectory() as t:
     raw, out = Path(t) / "raw", Path(t) / "out"; raw.mkdir()
@@ -27,6 +34,9 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run([sys.executable, str(ROOT / "src/ingest_tlc.py"), "build", "--raw", str(raw), "--out", str(out)], check=True)
     d = pd.read_parquet(out / "daily_segment.parquet"); zh = pd.read_parquet(out / "zone_hour.parquet")
     assert d.trips.sum() == expected == zh.trips.sum(), (d.trips.sum(), zh.trips.sum(), expected)
+    for name in ("segment_day", "zone_day", "zone_hour_rules"):
+        r = pd.read_parquet(out / f"{name}.parquet")[["published", "corrected", "nonflex", "inclusive"]].sum()
+        assert r.tolist() == [expected, expected + 20, expected - 12, expected + 36], (name, r.tolist())
     assert set(d.segment) == {"Inside zone", "Into / out of zone", "Outside zone"}
     sys.path.insert(0, str(ROOT / "src"))
     from data import load_daily
