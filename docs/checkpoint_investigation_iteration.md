@@ -1,5 +1,11 @@
 # Investigation & Iteration Checkpoint
 
+> Historical checkpoint narrative. For the subsequent E0/E1 temporal-protocol
+> correction, see [evaluation_protocol.md](evaluation_protocol.md). Regenerated
+> tables supersede numerical results quoted below, including downstream
+> experiments retuned after E0's correction. The matched historical control
+> remains pending.
+
 **Project:** Taxi demand forecasting across NYC congestion pricing
 **Team:** Rishik Gannavarapu, Nitin Mohan, Akarsh Malik
 **Question:** Can daily taxi-demand models trained before congestion pricing (go-live 5 Jan 2025) still predict demand after it, and what does it take to keep them accurate?

@@ -22,6 +22,9 @@ TABLES = RESULTS / "tables"
 TABLES.mkdir(parents=True, exist_ok=True)
 HORIZONS = [1, 7, 28]
 HP = {}  # filled by E0
+# Fixed baseline settings for E1: never consume October tuning, which overlaps
+# or follows the early placebo windows. These are diagnostic, not a holdout claim.
+E1_HPARAMS = {"ridge_alpha": 1.0, "lgbm_leaves": 15, "lgbm_trees": 400}
 
 
 class FeatureCache:
@@ -38,9 +41,10 @@ class FeatureCache:
         return self.c[key]
 
 
-def model_zoo(h):
+def model_zoo(h, hparams=None):
     """(model, feature kind). Kinds: calendar (no lags), lags (log level), norm (level-normalized)."""
-    a, nl, ne = HP.get("ridge_alpha", 1.0), HP.get("lgbm_leaves", 15), HP.get("lgbm_trees", 400)
+    settings = HP if hparams is None else hparams
+    a, nl, ne = settings.get("ridge_alpha", 1.0), settings.get("lgbm_leaves", 15), settings.get("lgbm_trees", 400)
     return [
         (SeasonalNaive(h), "calendar"),
         (WeekdayClimatology(), "calendar"),
@@ -101,10 +105,13 @@ def summarize(pred, by):
 
 # ---------------------------------------------------------------- E0
 def e0_tune(fc):
-    """Pick ridge alpha / LightGBM size on Oct 2024 (train <= Sep 2024), averaged over horizons."""
-    tr, va = (None, pd.Timestamp("2024-09-30")), {"val": (pd.Timestamp("2024-10-01"), pd.Timestamp("2024-10-31"))}
-    res = []
+    """Tune on October 2024, fitting only through its first h-step origin."""
+    start, end = pd.Timestamp("2024-10-01"), pd.Timestamp("2024-10-31")
+    va = {"val": (start, end)}
+    res, protocol = [], []
     for h in HORIZONS:
+        tr = (None, start - pd.Timedelta(days=h))
+        protocol.append({"h": h, "train_end": tr[1], "validation_start": start, "validation_end": end})
         for a in [1, 10, 100, 300, 1000]:
             for norm in [False, True]:
                 p = fit_predict(fc, h, tr, va, [(RidgeModel(alpha=a, normalize=norm), "norm" if norm else "lags")])
@@ -118,11 +125,13 @@ def e0_tune(fc):
                                 "WAPE": metrics(p.y, p.yhat)["WAPE"]})
     res = pd.DataFrame(res)
     res.to_csv(TABLES / "e0_tuning.csv", index=False)
+    pd.DataFrame(protocol).to_csv(TABLES / "e0_protocol.csv", index=False)
     avg = res.groupby(["family", "param"])["WAPE"].mean()
     HP["ridge_alpha"] = float(avg["ridge"].idxmin())
     nl, ne = avg["lgbm"].idxmin().split("/")
     HP["lgbm_leaves"], HP["lgbm_trees"] = int(nl), int(ne)
-    json.dump(HP, open(TABLES / "e0_selected_hparams.json", "w"), indent=2)
+    with open(TABLES / "e0_selected_hparams.json", "w") as handle:
+        json.dump(HP, handle, indent=2)
     print("E0 selected", HP)
 
 
@@ -149,15 +158,30 @@ CUTOFFS = {  # name -> (cutoff, train_start, is_real)
 
 
 def e1_cutoffs(fc):
-    preds = []
+    """Freeze at the first pre-window origin, using fixed untuned E1 settings.
+
+    Both windows share one fit. Demand inputs can advance with each target's
+    origin, but training labels cannot. January 2026 is a post-policy diagnostic,
+    not an untreated historical control.
+    """
+    preds, protocol = [], []
     for name, (cut, tstart, _) in CUTOFFS.items():
         sp = cutoff_split(cut, train_start=tstart)
         for h in HORIZONS:
-            p = fit_predict(fc, h, sp["train"], {"pre": sp["pre"], "post": sp["post"]})
+            train = (sp["train"][0], sp["pre"][0] - pd.Timedelta(days=h))
+            p = fit_predict(fc, h, train, {"pre": sp["pre"], "post": sp["post"]},
+                            model_zoo(h, E1_HPARAMS))
             p["cutoff"] = name
             preds.append(p)
+            protocol.append({"cutoff": name, "h": h, "train_start": train[0], "train_end": train[1],
+                             "pre_start": sp["pre"][0], "pre_end": sp["pre"][1],
+                             "post_start": sp["post"][0], "post_end": sp["post"][1],
+                             "settings_source": "fixed E1 baseline; no E0 tuning", **E1_HPARAMS,
+                             "interpretation": "post-policy diagnostic" if cut > POLICY_START else
+                                               "real cutoff" if cut == POLICY_START else "pre-policy placebo"})
     pred = pd.concat(preds, ignore_index=True)
     pred.to_parquet(TABLES / "e1_predictions.parquet")
+    pd.DataFrame(protocol).to_csv(TABLES / "e1_protocol.csv", index=False)
 
     summ = summarize(pred, ["cutoff", "model", "h", "period"])
     summ.to_csv(TABLES / "e1_metrics.csv", index=False)
@@ -183,7 +207,8 @@ def e1_cutoffs(fc):
 
 def load_hparams():
     """Reuse the E0 selection (results/tables/e0_selected_hparams.json) without re-tuning."""
-    HP.update(json.load(open(TABLES / "e0_selected_hparams.json")))
+    with open(TABLES / "e0_selected_hparams.json") as handle:
+        HP.update(json.load(handle))
     return HP
 
 

@@ -8,11 +8,19 @@ Team: Rishik Gannavarapu, Nitin Mohan, Akarsh Malik.
 
 ```bash
 pip install -r requirements.txt
-bash run_all.sh            # experiments (~4 min on a laptop) + figures + headline numbers + ingestion test
+bash run_all.sh            # experiments + figures + headline numbers + regression tests
 ```
 
 Outputs land in `results/tables/` (CSV/Parquet) and `results/figures/` (PNG).
 The investigation & iteration checkpoint write-up is in [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md).
+
+The E0/E1 temporal-protocol correction and its rerun results are documented in
+[`docs/evaluation_protocol.md`](docs/evaluation_protocol.md). E0 training ends at
+October 1 minus the forecast horizon. E1 freezes at the first pre-window origin
+and uses fixed baseline settings independently of E0, so October tuning cannot
+leak into earlier placebo comparisons. `e0_protocol.csv` and `e1_protocol.csv`
+record the dates and settings. January 2026 is a post-policy diagnostic;
+the matched 2023-to-2024 historical control remains pending.
 
 ## Layout
 

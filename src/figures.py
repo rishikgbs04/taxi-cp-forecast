@@ -74,7 +74,7 @@ def fig3_placebo(h=7):
     cuts = {"REAL 2025-01-05": (C["orange"], "o", "Real cutoff: Jan 5, 2025"),
             "placebo 2024-09-01": (C["gray2"], "s", "Placebo: Sep 1, 2024"),
             "placebo 2024-10-01": (C["gray2"], "^", "Placebo: Oct 1, 2024"),
-            "placebo 2026-01-05": (C["gray1"], "D", "Placebo: Jan 5, 2026 (same season)")}
+            "placebo 2026-01-05": (C["gray1"], "D", "Post-policy diagnostic: Jan 5, 2026")}
     fig, ax = plt.subplots(figsize=(8.5, 3.8))
     for i, mod in enumerate(models):
         for j, (cut, (col, mk, lab)) in enumerate(cuts.items()):
@@ -84,7 +84,7 @@ def fig3_placebo(h=7):
     ax.axvline(0, color=C["ink"], lw=0.8)
     ax.set_yticks(range(len(models))); ax.set_yticklabels(models); ax.invert_yaxis()
     ax.set_xlabel("Change in bias, post-window minus pre-window (percentage points, holidays excluded)")
-    ax.set_title(f"Bias shift at the real cutoff vs. placebo cutoffs (h={h})")
+    ax.set_title(f"Bias shift at the real cutoff vs. diagnostic cutoffs (h={h})")
     ax.legend(loc="lower left", bbox_to_anchor=(1.0, 0.0), fontsize=8)
     ax.grid(axis="y", visible=False)
     fig.savefig(FIG / "fig3_placebo_bias_shift.png"); plt.close(fig)
