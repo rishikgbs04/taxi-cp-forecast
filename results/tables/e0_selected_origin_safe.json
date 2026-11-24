@@ -1,0 +1,5 @@
+{
+  "ridge_alpha": 1000.0,
+  "lgbm_leaves": 7,
+  "lgbm_trees": 400
+}

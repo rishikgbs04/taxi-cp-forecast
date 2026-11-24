@@ -57,7 +57,8 @@ class _Learned:
         return X
 
     def _to_trips(self, df, pred):
-        return np.exp(pred + (df["ref"].to_numpy() if self.normalize else 0.0))
+        trips = np.exp(pred + (df["ref"].to_numpy() if self.normalize else 0.0))
+        return np.maximum(trips - df["log_shift"].to_numpy(), 0.0) if "log_shift" in df else trips
 
 
 class RidgeModel(_Learned):

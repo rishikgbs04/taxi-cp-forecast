@@ -105,7 +105,7 @@ def summarize(pred, by):
 
 # ---------------------------------------------------------------- E0
 def e0_tune(fc):
-    """Tune on October 2024, fitting only through its first h-step origin."""
+    """Record origin-safe October tuning separately; preserve legacy settings."""
     start, end = pd.Timestamp("2024-10-01"), pd.Timestamp("2024-10-31")
     va = {"val": (start, end)}
     res, protocol = [], []
@@ -124,15 +124,15 @@ def e0_tune(fc):
                     res.append({"family": "lgbm", "param": f"{nl}/{ne}", "norm": norm, "h": h,
                                 "WAPE": metrics(p.y, p.yhat)["WAPE"]})
     res = pd.DataFrame(res)
-    res.to_csv(TABLES / "e0_tuning.csv", index=False)
+    res.to_csv(TABLES / "e0_tuning_origin_safe.csv", index=False)
     pd.DataFrame(protocol).to_csv(TABLES / "e0_protocol.csv", index=False)
     avg = res.groupby(["family", "param"])["WAPE"].mean()
-    HP["ridge_alpha"] = float(avg["ridge"].idxmin())
     nl, ne = avg["lgbm"].idxmin().split("/")
-    HP["lgbm_leaves"], HP["lgbm_trees"] = int(nl), int(ne)
-    with open(TABLES / "e0_selected_hparams.json", "w") as handle:
-        json.dump(HP, handle, indent=2)
-    print("E0 selected", HP)
+    selected = {"ridge_alpha": float(avg["ridge"].idxmin()), "lgbm_leaves": int(nl), "lgbm_trees": int(ne)}
+    with open(TABLES / "e0_selected_origin_safe.json", "w") as handle:
+        json.dump(selected, handle, indent=2)
+    print("E0 origin-safe selection", selected)
+
 
 
 # ---------------------------------------------------------------- E1 / E1b
@@ -157,34 +157,37 @@ CUTOFFS = {  # name -> (cutoff, train_start, is_real)
 }
 
 
-def e1_cutoffs(fc):
-    """Freeze at the first pre-window origin, using fixed untuned E1 settings.
+def e1_cutoffs(fc, fixed_baseline=False):
+    """Freeze at the first pre-window origin; optionally isolate untuned E1 settings.
 
     Both windows share one fit. Demand inputs can advance with each target's
     origin, but training labels cannot. January 2026 is a post-policy diagnostic,
     not an untreated historical control.
     """
+    prefix = "e1_fixed_baseline" if fixed_baseline else "e1"
+    settings = E1_HPARAMS if fixed_baseline else HP
     preds, protocol = [], []
     for name, (cut, tstart, _) in CUTOFFS.items():
         sp = cutoff_split(cut, train_start=tstart)
         for h in HORIZONS:
             train = (sp["train"][0], sp["pre"][0] - pd.Timedelta(days=h))
             p = fit_predict(fc, h, train, {"pre": sp["pre"], "post": sp["post"]},
-                            model_zoo(h, E1_HPARAMS))
+                            model_zoo(h, settings))
             p["cutoff"] = name
             preds.append(p)
             protocol.append({"cutoff": name, "h": h, "train_start": train[0], "train_end": train[1],
                              "pre_start": sp["pre"][0], "pre_end": sp["pre"][1],
                              "post_start": sp["post"][0], "post_end": sp["post"][1],
-                             "settings_source": "fixed E1 baseline; no E0 tuning", **E1_HPARAMS,
+                             "settings_source": ("fixed E1 baseline; no E0 tuning" if fixed_baseline else
+                                                 "legacy checkpoint settings; diagnostic only"), **settings,
                              "interpretation": "post-policy diagnostic" if cut > POLICY_START else
                                                "real cutoff" if cut == POLICY_START else "pre-policy placebo"})
     pred = pd.concat(preds, ignore_index=True)
-    pred.to_parquet(TABLES / "e1_predictions.parquet")
-    pd.DataFrame(protocol).to_csv(TABLES / "e1_protocol.csv", index=False)
+    pred.to_parquet(TABLES / f"{prefix}_predictions.parquet")
+    pd.DataFrame(protocol).to_csv(TABLES / f"{prefix}_protocol.csv", index=False)
 
     summ = summarize(pred, ["cutoff", "model", "h", "period"])
-    summ.to_csv(TABLES / "e1_metrics.csv", index=False)
+    summ.to_csv(TABLES / f"{prefix}_metrics.csv", index=False)
 
     deg = []
     for (cut, model, h), g in pred.groupby(["cutoff", "model", "h"], sort=False):
@@ -198,10 +201,11 @@ def e1_cutoffs(fc):
                     "dWAPE_xhol_lo": lox, "dWAPE_xhol_hi": hix, "Bias_pre_xhol": mpx["Bias"], "Bias_post_xhol": mqx["Bias"],"cutoff": cut, "model": model, "h": h, "WAPE_pre": mp["WAPE"], "WAPE_post": mq["WAPE"],
                     "dWAPE": d, "dWAPE_lo": lo, "dWAPE_hi": hi, "Bias_pre": mp["Bias"], "Bias_post": mq["Bias"]})
     deg = pd.DataFrame(deg)
-    deg.to_csv(TABLES / "e1_degradation.csv", index=False)
+    deg.to_csv(TABLES / f"{prefix}_degradation.csv", index=False)
 
     seg = summarize(pred[pred.cutoff == "REAL 2025-01-05"], ["model", "h", "period", "segment"])
-    seg.to_csv(TABLES / "e3_segment_metrics_real_cutoff.csv", index=False)
+    seg.to_csv(TABLES / ("e1_fixed_baseline_segment_metrics.csv" if fixed_baseline else
+                             "e3_segment_metrics_real_cutoff.csv"), index=False)
     return pred, deg
 
 
@@ -269,6 +273,10 @@ if __name__ == "__main__":
     t0 = time.time()
     wide = load_daily()
     fc = FeatureCache(wide)
+    if "--fixed-e1" in sys.argv[1:]:
+        e1_cutoffs(fc, fixed_baseline=True)
+        sys.exit(0)
     e0_tune(fc)
+    load_hparams()
     e1_cutoffs(fc); print(f"E1 done {time.time()-t0:.0f}s")
     e2_walkforward(fc); print(f"E2 done {time.time()-t0:.0f}s")

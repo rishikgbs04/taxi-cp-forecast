@@ -66,8 +66,9 @@ def fig2_walkforward_bias(h=7):
     fig.tight_layout(); fig.savefig(FIG / "fig2_walkforward_bias.png"); plt.close(fig)
 
 
-def fig3_placebo(h=7):
-    d = pd.read_csv(TAB / "e1_degradation.csv")
+def fig3_placebo(h=7, fixed_baseline=False):
+    source = "e1_fixed_baseline_degradation.csv" if fixed_baseline else "e1_degradation.csv"
+    d = pd.read_csv(TAB / source)
     d = d[d.h == h].copy()
     d["shift"] = (d.Bias_post_xhol - d.Bias_pre_xhol) * 100
     models = list(dict.fromkeys(d.model))
@@ -87,7 +88,8 @@ def fig3_placebo(h=7):
     ax.set_title(f"Bias shift at the real cutoff vs. diagnostic cutoffs (h={h})")
     ax.legend(loc="lower left", bbox_to_anchor=(1.0, 0.0), fontsize=8)
     ax.grid(axis="y", visible=False)
-    fig.savefig(FIG / "fig3_placebo_bias_shift.png"); plt.close(fig)
+    destination = "fig3_fixed_baseline_bias_shift.png" if fixed_baseline else "fig3_placebo_bias_shift.png"
+    fig.savefig(FIG / destination); plt.close(fig)
 
 
 def fig4_segments(h=7):

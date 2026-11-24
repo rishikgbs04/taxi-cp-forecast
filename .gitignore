@@ -4,3 +4,5 @@ __pycache__/
 data/raw/
 data/processed/
 .DS_Store
+data/holdout/
+data/geo/taxi_zones.zip

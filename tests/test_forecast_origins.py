@@ -31,6 +31,9 @@ class ForecastOriginTest(unittest.TestCase):
                  patch.object(experiments, "HP", {}), \
                  patch.object(experiments, "fit_predict", side_effect=predict):
                 experiments.e0_tune(None)
+                self.assertEqual(experiments.HP, {})
+                self.assertFalse((Path(directory) / "e0_selected_hparams.json").exists())
+                self.assertTrue((Path(directory) / "e0_selected_origin_safe.json").exists())
                 protocol = pd.read_csv(Path(directory) / "e0_protocol.csv")
         self.assertEqual(set(calls), {1, 7, 28})
         self.assertEqual(len(calls), 66)
@@ -62,8 +65,9 @@ class ForecastOriginTest(unittest.TestCase):
                  patch.object(experiments, "HP", {"ridge_alpha": 9999, "lgbm_leaves": 99, "lgbm_trees": 9999}), \
                  patch.object(experiments, "fit_predict", side_effect=predict), \
                  patch.object(experiments, "bootstrap_wape_diff", return_value=(0.0, 0.0, 0.0)):
-                predictions, _ = experiments.e1_cutoffs(None)
-                protocol = pd.read_csv(Path(directory) / "e1_protocol.csv")
+                predictions, _ = experiments.e1_cutoffs(None, fixed_baseline=True)
+                protocol = pd.read_csv(Path(directory) / "e1_fixed_baseline_protocol.csv")
+                self.assertFalse((Path(directory) / "e1_predictions.parquet").exists())
         self.assertEqual(len(calls), 12)
         self.assertEqual(len(protocol), 12)
         self.assertEqual(set(protocol.settings_source), {"fixed E1 baseline; no E0 tuning"})

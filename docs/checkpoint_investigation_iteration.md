@@ -1,10 +1,10 @@
 # Investigation & Iteration Checkpoint
 
 > Historical checkpoint narrative. For the subsequent E0/E1 temporal-protocol
-> correction, see [evaluation_protocol.md](evaluation_protocol.md). Regenerated
-> tables supersede numerical results quoted below, including downstream
-> experiments retuned after E0's correction. The matched historical control
-> remains pending.
+> correction, see [evaluation_protocol.md](evaluation_protocol.md). Legacy tables
+> retain the source main's checkpoint settings. Independent E1 diagnostics are
+> saved separately as `e1_fixed_baseline_*`. The matched historical control
+> under the draft team protocol remains pending.
 
 **Project:** Taxi demand forecasting across NYC congestion pricing
 **Team:** Rishik Gannavarapu, Nitin Mohan, Akarsh Malik
