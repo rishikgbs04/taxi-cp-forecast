@@ -21,8 +21,8 @@ in both legacy and fixed-baseline diagnostics. Run `python src/experiments.py --
 for independent baseline settings, saved as `e1_fixed_baseline_*` without changing
 legacy tables. `e0_protocol.csv` and `e1_fixed_baseline_protocol.csv` record the
 dates and settings. E0 saves corrected selections as `e0_*_origin_safe`;
-legacy walk-forward settings remain unchanged. January 2026 is a post-policy diagnostic;
-the matched 2023-to-2024 historical control remains pending.
+legacy walk-forward settings remain unchanged. January 2026 is a post-policy diagnostic.
+The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transitions.py`.
 
 ## Layout
 
@@ -45,8 +45,10 @@ the matched 2023-to-2024 historical control remains pending.
 | `src/coverage_simulation.py` | Gate 4 preliminary no-shift bootstrap coverage simulation on pre-policy legacy forecasts |
 | `src/e1_transitions.py`, `tests/test_transitions.py` | Gate 4 transition schedules, origin-safe arm fitting and synthetic shift checks |
 | `src/g4_tuning.py`, `tests/test_g4_tuning.py` | October 2023 zone-panel tuning with origin-safe training and one shared selection for both arms |
+| `src/g4_transitions.py`, `tests/test_g4_transitions.py` | Real-data frozen yearly arms for four rules, with pooled/exposure/event metrics and matched descriptive spans |
 | `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
+| `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
 | `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
 | `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
@@ -61,7 +63,8 @@ python tests/test_coverage_simulation.py
 Results are saved as `results/tables/g4_bootstrap_coverage*`. See
 [`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md) for the measured
 undercoverage and the distinction between this three-segment simulation and
-the pending zone-panel evaluation. Real H1/H2 estimation still requires team sign-off.
+the pending zone-panel coverage evaluation. The owner's sign-off override is
+recorded in `docs/protocol.md`.
 
 Gate 4's transition-window and synthetic-shift checks also run without raw data:
 
@@ -70,8 +73,8 @@ python src/e1_transitions.py --synthetic-check
 python tests/test_transitions.py
 ```
 
-These write `results/tables/g4_transition_*`. The CLI only runs toy data; the
-real transition study remains pending. See
+These write the synthetic `results/tables/g4_transition_*` diagnostics. This
+CLI only runs toy data; real fitting uses the separate command below. See
 [`docs/g4_transition_validation.md`](docs/g4_transition_validation.md).
 
 Gate 4 tuning uses the inclusive zone panel and the protocol grid:
@@ -96,7 +99,25 @@ saved selection is reused. Legacy experiment outputs are preserved.
 The real-data tuning run is complete. All 52 tests pass, including five new
 tuning tests; raw-panel validation reports PASS. Verification used local Python
 3.13.12 rather than the locked Python 3.12 environment. The full legacy
-experiment pipeline was not rerun. Real transition fitting and contrasts are next.
+experiment pipeline was not rerun.
+
+Fit the real yearly arms using the saved tuning selection:
+
+```bash
+python src/g4_transitions.py
+python tests/test_g4_transitions.py
+```
+
+This fits all seven models for four count rules, three horizons and the
+2023/2024/2025/2026 arms, saving zone forecasts, pooled/exposure-group metrics,
+event-window metrics and fit provenance. The 2026 descriptive evaluation ends
+August 31; matched 240-day summaries for earlier years reuse the same fits.
+The runner preserves existing outputs and checks that the data, units and
+exposure mapping agree with the saved tuning source. See
+[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md). H1/H2 contrasts, bootstrap
+inference, Holm adjustment and zone-panel coverage calibration remain pending.
+The full real-data fitting run and saved-output audit passed. All 59 tests
+pass, including seven new real-transition tests.
 
 The project owner explicitly overrode the sign-off prerequisite on November 24,
 2026; the pending team signatures no longer block this work. Coverage limitations

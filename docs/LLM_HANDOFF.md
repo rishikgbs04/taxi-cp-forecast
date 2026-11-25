@@ -60,8 +60,10 @@ See `docs/g4_transition_validation.md`. Gate 4 step 4 is now implemented in
 on October 2023 only. Scores, split dates and the shared selection are in
 `g4_tuning.csv`, `g4_tuning_protocol.csv` and `g4_selected_hparams.json`.
 Human signatures remain blank, but Akarsh has explicitly authorized proceeding
-without them (see the protocol log). Real transition fitting and contrasts
-remain pending.
+without them (see the protocol log). Real transition fitting is now implemented
+in `src/g4_transitions.py` and has run: all four rules, three horizons, seven models and
+four yearly arms, with annual and matched 240-day descriptive metrics. See
+`docs/g4_frozen_arms.md`. Contrasts and inference remain pending.
 **Under the new design, no excess-degradation (H1) or exposure-contrast (H2) estimate has been computed.**
 
 ---
@@ -156,6 +158,10 @@ and the PR lists what was not verified.
    Reuse that selection for all arms; the command refuses to overwrite existing tuning outputs.
 5. **Fit and score** control (first target 2024-01-07) and treatment (2025-01-05), then the 2022 to 2023 sensitivity and
    2025 to 2026 descriptive transitions, for all rules and horizons 1, 7 and 28.
+   Implemented: `python src/g4_transitions.py`; outputs are `g4_transition_predictions.parquet`,
+   `g4_transition_metrics.csv`, `g4_transition_fit_protocol.csv` and `g4_transition_fit_metadata.json`.
+   Reuse those forecasts for inference instead of refitting. The 2023 sensitivity
+   must be labeled retrospective because October 2023 tuning overlaps its evaluation.
 6. **Estimate** H1 and H2 with a 28-day block bootstrap, 2,000 draws, all units resampled together, arms independent;
    7-day blocks as a check. Apply Holm to the four primary cells only, then the protocol decision rule.
 7. **Show** pre-policy pseudo-cutoffs next to the intervals.

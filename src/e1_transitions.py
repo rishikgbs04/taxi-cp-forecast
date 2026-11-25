@@ -1,7 +1,8 @@
 """Gate 4 step 2: transition windows and synthetic forecasting checks.
 
-The CLI only generates synthetic data. Real transition fitting, tuning and
-H1/H2 estimation remain pending protocol sign-off and are not CLI options.
+This CLI only generates synthetic data. Real frozen-arm fitting is available
+through g4_transitions.py using the selection saved by g4_tuning.py.
+H1/H2 inference is a separate later step.
 """
 import argparse
 from dataclasses import dataclass
