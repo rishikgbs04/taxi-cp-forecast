@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-import e1_transitions as E
+import g4_estimate as E
 from models import LGBMModel, WeekdayClimatology
 
 DAYS = pd.Timedelta(days=1)

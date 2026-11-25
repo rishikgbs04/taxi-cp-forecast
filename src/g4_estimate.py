@@ -1,9 +1,9 @@
 """Gate 4: year-over-year transitions for H1 (excess degradation) and H2 (spatial concentration).
 
-    python src/e1_transitions.py tune       October 2023 tuning (pre-policy data only)
-    python src/e1_transitions.py coverage   interval coverage on simulated no-change data, and calibration
-    python src/e1_transitions.py power      chance of "supported" when a known shift is added
-    python src/e1_transitions.py estimate   H1 and H2; refuses to run until docs/protocol.md is signed
+    python src/g4_estimate.py tune       October 2023 tuning (pre-policy data only)
+    python src/g4_estimate.py coverage   interval coverage on simulated no-change data, and calibration
+    python src/g4_estimate.py power      chance of "supported" when a known shift is added
+    python src/g4_estimate.py estimate   H1 and H2; refuses to run until docs/protocol.md is signed
 
 Every arm trains on the 364 days ending at first target - h and is scored, frozen, on the next
 364 target days. All arms start on a Sunday, so weekdays match. Definitions are in docs/protocol.md.

@@ -43,8 +43,8 @@ The research question and H1-H4 are as proposed. The raw data showed problems th
 | `src/features.py`, `src/models.py` | Any set of units; `log1p` option for zones with zero days; calendars from 2021 |
 | `src/evaluate.py` | Bootstrap accepts zero actuals |
 | `src/experiments.py` | Origin-safe E0 and E1 |
-| `src/e1_transitions.py` (new) | Gate 4: `tune`, `coverage`, `power`, and the locked `estimate` command |
-| `tests/test_transitions.py` (new) | 25 tests: windows, leakage, H1/H2 math, Holm, calibration, sign-off lock, full `estimate` run on synthetic demand |
+| `src/g4_estimate.py` (new) | Gate 4: `tune`, `coverage`, `power`, and the locked `estimate` command |
+| `tests/test_g4_estimate.py` (new) | 25 tests: windows, leakage, H1/H2 math, Holm, calibration, sign-off lock, full `estimate` run on synthetic demand |
 | `tests/test_panel.py` (new), `tests/test_ingest.py` | Leakage, zeros, pooling, outages, exposure, origin checks |
 | `requirements-lock.txt` (new) | Exact versions, Python 3.12. Use this, not the loose file |
 
@@ -90,7 +90,7 @@ checkpoint results for 2025 had been seen earlier; the protocol lists everything
 
 ### Stop and ask a human first
 1. **Gate 4 before sign-off.** If any row of the sign-off table in `docs/protocol.md` has no date, do not compute, print or
-   plot H1 or H2 point estimates. `e1_transitions.py estimate` refuses to run. Do not bypass it: no edits to the lock, no
+   plot H1 or H2 point estimates. `g4_estimate.py estimate` refuses to run. Do not bypass it: no edits to the lock, no
    calling `excess` on real 2024 and 2025 arms, no scoring both arms in a notebook. Never fill in the table for anyone.
    Interval widths and simulated data are fine.
 2. **The September 2026 holdout.** Do not download, open or score it before Gate 8, and score it only once then.
@@ -116,7 +116,7 @@ checkpoint results for 2025 had been seen earlier; the protocol lists everything
   the plain bootstrap as the main interval, or compute factors from 2025 data.
 - **Numbers.** Take every number from a committed table. If you have not run something, say so.
 - **Outputs.** Keep legacy files. New experiments write new names with the gate in them (for example `g4_*`).
-- **Reuse:** `predict_arm`, `frames`, `zoo`, `excess`, `holm` (`e1_transitions.py`); `_rows`, `_clean`,
+- **Reuse:** `predict_arm`, `frames`, `zoo`, `excess`, `holm` (`g4_estimate.py`); `_rows`, `_clean`,
   `walkforward_retrain` (`experiments.py`); `metrics`, `_block_idx` (`evaluate.py`); `event_windows` (`event_time.py`).
 
 ### Never
@@ -147,10 +147,10 @@ from the [TLC trip-data page](https://www.nyc.gov/site/tlc/about/tlc-trip-record
 
 Gate 4 commands (raw build needed; run from the repository root):
 ```bash
-python src/e1_transitions.py tune        # 1-2 min; writes g4_tuning.csv, g4_selected_hparams.json
-python src/e1_transitions.py coverage    # about 12 min; writes g4_calibration.csv, g4_coverage.csv
-python src/e1_transitions.py power       # about 3 min; writes g4_power.csv
-python src/e1_transitions.py estimate    # after sign-off only
+python src/g4_estimate.py tune        # 1-2 min; writes g4_tuning.csv, g4_selected_hparams.json
+python src/g4_estimate.py coverage    # about 12 min; writes g4_calibration.csv, g4_coverage.csv
+python src/g4_estimate.py power       # about 3 min; writes g4_power.csv
+python src/g4_estimate.py estimate    # after sign-off only
 ```
 The first three are already run and committed. Do not rerun `tune` or `coverage` after sign-off to get different settings.
 
@@ -191,7 +191,7 @@ the September check.
 ### Finishing Gate 4
 Done: coverage simulation, calibration, power, synthetic tests, tuning.
 1. **Check sign-off.** Stop here if the table is not complete.
-2. **Run** `python src/e1_transitions.py estimate`. It scores all four arms (2022-23 to 2025-26) for every rule and
+2. **Run** `python src/g4_estimate.py estimate`. It scores all four arms (2022-23 to 2025-26) for every rule and
    horizon, and writes:
 
 | Output | Content |
