@@ -31,7 +31,8 @@ ARMS = {"2022-23": pd.Timestamp("2023-01-08"), "2023-24": pd.Timestamp("2024-01-
 CONTROL, TREATMENT = "2023-24", "2024-25"
 SHORT_DAYS = 240                                  # 2026-01-04 .. 2026-08-31
 PRE_POLICY_END = pd.Timestamp("2024-12-28")       # before the fare-recording change
-PRIMARY_RULE, PRIMARY_H, PRIMARY_MODELS = "inclusive", 1, ["Weekday mean", "LightGBM"]
+PRIMARY_RULE, PRIMARY_H, PRIMARY_MODELS = "inclusive", 1, ["LightGBM"]
+SIMULATED_MODELS = ["Weekday mean", "LightGBM"]   # coverage is also shown for the level reference
 EVENT_WINDOWS = {"1-7": (1, 7), "8-28": (8, 28), "29-90": (29, 90), "91-364": (91, 364)}
 BLOCK, N_BOOT, MARGIN, ALPHA = 28, 2000, 0.02, 0.05
 RIDGE_GRID, LEAVES, TREES = [10, 100, 300, 1000, 3000, 10000], [7, 15, 31], [200, 400]
@@ -311,9 +312,10 @@ def calibrate(proc, n_sim, seed):
 
 
 def coverage_run(proc, n_sim=1000, year_sd=0.0, block=BLOCK, seed=0, factor=None, shift=0.0):
-    """Coverage of 95% intervals and the decisions reached when nothing changed between arms."""
+    """Coverage of 95% intervals and, for the primary cells only, Holm decisions when both arms share one process."""
     use = [(i, n, j, e) for i, n in enumerate(proc["models"]) for j, e in enumerate(ESTIMANDS[:2])
-           if n in PRIMARY_MODELS]
+           if n in SIMULATED_MODELS]
+    primary = [f"{e} {n}" for _, n, _, e in use if n in PRIMARY_MODELS]
     hit, width, decisions = [], [], []
     for point, draws in null_sims(proc, n_sim, year_sd, block, seed=seed, shift=shift):
         if factor is not None:
@@ -322,12 +324,13 @@ def coverage_run(proc, n_sim=1000, year_sd=0.0, block=BLOCK, seed=0, factor=None
         iv = {k: interval(d) for k, (_, d) in cells.items()}
         hit.append({k: lo <= 0 <= hi for k, (lo, hi) in iv.items()})
         width.append({k: (hi - lo) / 2 for k, (lo, hi) in iv.items()})
-        decisions.append(holm(cells).set_index("cell").decision)
+        decisions.append(holm({k: cells[k] for k in primary}).set_index("cell").decision)
     d = pd.DataFrame(decisions).reset_index(drop=True)
     yes = d.isin(["supported", "supported, small"])
     return pd.DataFrame({"coverage95": pd.DataFrame(hit).mean(), "mean_half_width": pd.DataFrame(width).mean(),
                          "supported": yes.mean(), "not_supported": (d == "not supported").mean(),
-                         "cannot_tell": (d == "cannot tell").mean(), "any_false_support": yes.any(axis=1).mean(),
+                         "cannot_tell": (d == "cannot tell").mean(),
+                         "any_false_support": pd.Series(yes.any(axis=1).mean(), yes.columns),
                          "sims": n_sim}).rename_axis("cell").reset_index()
 
 
@@ -350,6 +353,7 @@ def power(n_sim=300):
         for pp in (1, 2, 3, 5, 10):
             for where, shift in (("all zones", pp / 100), ("inside only", pp / 100 * (np.array(GROUPS) == "inside"))):
                 c = coverage_run(proc, n_sim, seed=3, factor=factor, shift=shift)
+                c = c.dropna(subset="supported")
                 out.append(c[["cell", "supported", "not_supported", "cannot_tell", "sims"]].assign(
                     error_process=arm, shift_pp=pp, where=where))
         print(arm, "done", flush=True)
@@ -369,9 +373,9 @@ def coverage(n_sim=1000):
         for arm in ("2022-23", "2023-24"):
             proc = pre_policy_process(fr, wide, group, arm, h)
             procs[h, arm] = proc, calibrate(proc, n_sim, seed=1)
-            print(h, arm, "persistence of primary models, fitted -> corrected", flush=True)
+            print(h, arm, "persistence, fitted -> corrected", flush=True)
             for i, m in enumerate(proc["models"]):
-                if m in PRIMARY_MODELS:
+                if m in SIMULATED_MODELS:
                     at = slice(len(GROUPS) * (i + 1), len(GROUPS) * (i + 2))
                     print("  ", m, *(proc[c][at].sum(axis=1).round(2) for c in ("uncorrected", "coef")), flush=True)
         worst = np.maximum(procs[h, "2022-23"][1], procs[h, "2023-24"][1])

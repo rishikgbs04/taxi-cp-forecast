@@ -193,7 +193,10 @@ class SimulationTest(unittest.TestCase):
         np.testing.assert_allclose((moved - base)[:, 1], 0.05, atol=1e-6)
         self.assertTrue(((moved - base)[:, 0] > 0.012).all() and ((moved - base)[:, 0] < 0.021).all())
         c = E.coverage_run(proc, 10, seed=1, shift=0.2)
-        self.assertTrue((c.set_index("cell").supported[["H1 Weekday mean", "H1 LightGBM"]] == 1).all())
+        c = c.set_index("cell")
+        self.assertEqual(c.supported["H1 LightGBM"], 1)
+        self.assertTrue(c.supported[["H1 Weekday mean", "H2 Weekday mean"]].isna().all())   # not a primary model
+        self.assertTrue(c.coverage95.notna().all())
 
     def test_calibration_factor_is_the_95th_percentile_and_at_least_one(self):
         half = np.ones((1, 3))                            # draws whose 95% half-width is exactly 1
@@ -252,13 +255,13 @@ class EstimateTest(unittest.TestCase):
         wide = pd.DataFrame(rng.poisson(300, (len(idx), 4)).astype(float), index=idx, columns=list(GROUP))
         small = lambda h, hp, extra=(): [(WeekdayClimatology(), "calendar"),
                                          (LGBMModel(n_estimators=5, extra=extra), "lags")]
-        factors = {(1, m, e): 1.5 for m in E.PRIMARY_MODELS for e in E.ESTIMANDS}
+        factors = {(1, m, e): 1.5 for m in ("Weekday mean", "LightGBM") for e in E.ESTIMANDS}
         with tempfile.TemporaryDirectory() as t, patch.object(E, "TABLES", Path(t)),                 patch.object(E, "require_signoff"), patch.object(E, "load_tuned", return_value={}),                 patch.object(E, "load_factors", return_value=factors), patch.object(E, "zoo", small),                 patch.object(E, "HORIZONS", [1]), patch.object(E, "RULES", ["inclusive"]),                 patch.object(E, "load_panel", side_effect=lambda *a, **k: (wide, GROUP)):
             E.estimate()
             files = {p.stem: pd.read_csv(p) for p in Path(t).glob("*.csv")}
         self.assertEqual(set(files), {"g4_metrics", "g4_excess", "g4_event_windows", "g4_unit_excess",
                                       "g4_sensitivity", "g4_pseudo_cutoffs", "g4_primary"})
-        self.assertEqual(len(files["g4_primary"]), 4)
+        self.assertEqual(list(files["g4_primary"].cell), ["H1 LightGBM", "H2 LightGBM"])
         main = files["g4_excess"].query("comparison == 'primary' and block == 28 and estimand == 'H1'").set_index("model")
         prim = files["g4_primary"].set_index("cell")
         for m in E.PRIMARY_MODELS:

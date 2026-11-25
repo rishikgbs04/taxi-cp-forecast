@@ -139,7 +139,7 @@ Steps 1, 2 and 4 are done. After sign-off, run `python src/e1_transitions.py est
 5. **Fit and score** control (first target 2024-01-07) and treatment (2025-01-05), then the 2022 to 2023 sensitivity and
    2025 to 2026 descriptive transitions, for all rules and horizons 1, 7 and 28.
 6. **Estimate** H1 and H2 with a 28-day block bootstrap, 2,000 draws, all units resampled together, arms independent;
-   7-day blocks as a check. Apply Holm to the four primary cells only, then the protocol decision rule.
+   7-day blocks as a check. Apply Holm to the two primary cells only (LightGBM, H1 and H2), then the protocol decision rule.
 7. **Show** pre-policy pseudo-cutoffs next to the intervals.
 
 Minimal pattern (one model, one arm):
@@ -154,8 +154,8 @@ yhat = model.predict(test, wide)
 ```
 
 ### Open items for people
-- Agree on `inclusive` as primary, the 2 pp margin, interval calibration and the primary cells (keep weekday mean, or
-  LightGBM only?), then sign `docs/protocol.md` with a YYYY-MM-DD date. Each member signs their own row.
+- Agree on `inclusive` as primary, the 2 pp margin, interval calibration and LightGBM as the only primary
+  model, then sign `docs/protocol.md` with a YYYY-MM-DD date. Each member signs their own row.
 - Open the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
   and confirm that `payment_type = 0` is Flex Fare. This was taken from a search result only.
 - Nobody knows why some Flex Fare rows have negative fares. Use the rules to bound it; do not invent a reason.
