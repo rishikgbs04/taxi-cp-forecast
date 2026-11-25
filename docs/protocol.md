@@ -97,8 +97,12 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 - Monthly-retrain WAPE for 2025 and 2026 on published, corrected, non-flex and flex-only panels.
 - For the 2025 arm of the old design: the change in bias and WAPE caused by the count rule.
 - Post-minus-pre WAPE spread over 14 pseudo-cutoffs. The latest was 2024-09-29, whose 65-day post window ended 2024-12-02.
-- Interval widths only, for the estimands above. Not seen: their point estimates.
+- Originally interval widths only for the estimands above. Gate 4 completion now
+  computes their point estimates and intervals, with outputs recorded in
+  `g4_contrasts.csv` and `g4_primary_decisions.csv`.
 
 ## Log
 - 2026-11-23: first draft.
 - 2026-11-24: Akarsh explicitly overrode the team sign-off prerequisite and authorized proceeding with pending features and real-data experiments. Agreement cells remain unchanged. The evaluation design and September holdout restriction remain in force.
+- 2026-11-24: Gate 4 numerical specification: percentile block-bootstrap intervals; Holm two-sided p-values for the four primary cells; simultaneous Holm-compatible directional bounds with alpha/2 allocated to each tail. Zero bounds marked open exclude zero. This avoids interpreting data-ranked marginal intervals as simultaneous confidence bounds. Coverage diagnostics are marginal empirical-null checks and qualify nominal decisions.
+- 2026-11-24: Pre-policy annual pseudo-cutoffs use December 24 and December 31, 2023, each matched to an arm beginning 364 days earlier. Earlier cutoffs lack the 55-day rolling-feature warm-up needed for h=28; later annual targets cross December 28, 2024. Dates were selected by history/target availability, not their results. These overlapping diagnostics use the shared October 2023 selection retrospectively and are not independent placebo replications.
