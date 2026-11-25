@@ -46,6 +46,8 @@ The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transiti
 | `src/e1_transitions.py`, `tests/test_transitions.py` | Gate 4 transition schedules, origin-safe arm fitting and synthetic shift checks |
 | `src/g4_tuning.py`, `tests/test_g4_tuning.py` | October 2023 zone-panel tuning with origin-safe training and one shared selection for both arms |
 | `src/g4_transitions.py`, `tests/test_g4_transitions.py` | Real-data frozen yearly arms for four rules, with pooled/exposure/event metrics and matched descriptive spans |
+| `src/g4_inference.py`, `src/g4_complete.py` | H1/H2 contrasts, block-bootstrap intervals, primary Holm bounds, zone coverage and pre-policy pseudo-cutoffs |
+| `src/g4_report.py`, `run_gate4.sh` | Reproduce Gate 4 completion tables, findings and scientific figures from saved yearly forecasts |
 | `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
 | `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
@@ -114,10 +116,29 @@ event-window metrics and fit provenance. The 2026 descriptive evaluation ends
 August 31; matched 240-day summaries for earlier years reuse the same fits.
 The runner preserves existing outputs and checks that the data, units and
 exposure mapping agree with the saved tuning source. See
-[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md). H1/H2 contrasts, bootstrap
-inference, Holm adjustment and zone-panel coverage calibration remain pending.
+[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md).
 The full real-data fitting run and saved-output audit passed. All 59 tests
 pass, including seven new real-transition tests.
+
+Complete Gate 4 inference and diagnostics from those saved forecasts:
+
+```bash
+bash run_gate4.sh
+python -m unittest discover -s tests -v
+```
+
+The command produces annual and matched descriptive H1/H2 and bias contrasts,
+2,000-draw independent-arm intervals with 28-day and 7-day blocks, four-cell
+Holm inference, pre-policy zone-panel coverage simulations, and matched annual
+pseudo-cutoffs. Windows under 28 days have no intervals. See
+`results/tables/g4_findings.txt`, `g4_primary_decisions.csv`, and the
+`g4_primary_and_pseudo.png` / `g4_zone_coverage.png` figures. Full methods,
+output schemas and qualifications are in
+[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md#gate-4-completion-inference-and-diagnostics).
+The calibration reports measured coverage rather than assuming nominal 95%;
+primary decisions remain nominal and must be interpreted with those limits.
+Existing completion outputs are preserved. If only figure rendering needs
+retrying, run `python src/g4_report.py` after preserving any partial report files.
 
 The project owner explicitly overrode the sign-off prerequisite on November 24,
 2026; the pending team signatures no longer block this work. Coverage limitations

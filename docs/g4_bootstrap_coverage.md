@@ -1,5 +1,12 @@
 # Gate 4: preliminary bootstrap coverage diagnostic
 
+Historical diagnostic: the three-segment results below are preserved unchanged.
+The subsequent zone-panel calibration is implemented by `src/g4_complete.py`
+and saved as `g4_zone_coverage*`. See the completion section in
+[`g4_frozen_arms.md`](g4_frozen_arms.md#gate-4-completion-inference-and-diagnostics)
+for the current scope and limitations. Statements below about locally missing
+data and pending work describe the earlier preliminary run.
+
 This completes a first implementation of Gate 4 step 1 in the team handoff.
 It measures interval coverage on a known-zero synthetic contrast. It does not
 compute real H1/H2 estimates, change the draft protocol, or access the holdout.

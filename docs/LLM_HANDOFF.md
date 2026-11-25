@@ -52,7 +52,8 @@ The research question and H1-H4 are as proposed. The raw data showed problems th
 Gates 0-3 (lock, data, panels, exposure) are built. Gate 4 step 1 now has a
 preliminary three-segment coverage simulation: `src/coverage_simulation.py` and
 `docs/g4_bootstrap_coverage.md`. It flags undercoverage in several metrics;
-zone-panel calibration remains pending. Gate 4 step 2 is implemented in
+zone-panel calibration is now implemented in `src/g4_complete.py` and reports
+actual rates and Monte Carlo uncertainty. Gate 4 step 2 is implemented in
 `src/e1_transitions.py` and `tests/test_transitions.py`: protocol windows,
 outage-safe frozen arm fitting and synthetic null/injected-shift checks.
 See `docs/g4_transition_validation.md`. Gate 4 step 4 is now implemented in
@@ -63,8 +64,14 @@ Human signatures remain blank, but Akarsh has explicitly authorized proceeding
 without them (see the protocol log). Real transition fitting is now implemented
 in `src/g4_transitions.py` and has run: all four rules, three horizons, seven models and
 four yearly arms, with annual and matched 240-day descriptive metrics. See
-`docs/g4_frozen_arms.md`. Contrasts and inference remain pending.
-**Under the new design, no excess-degradation (H1) or exposure-contrast (H2) estimate has been computed.**
+`docs/g4_frozen_arms.md`. Gate 4 completion now computes contrasts, inference,
+primary Holm decisions and pre-policy pseudo-cutoffs via `bash run_gate4.sh`.
+**H1/H2 point estimates are now computed. Do not describe them as unseen.**
+Coverage diagnostics and retrospective/overlapping pseudo-cutoff limitations
+qualify the nominal results; completing the code does not guarantee 95% coverage.
+The measured primary marginal coverages are below nominal 95%, so the coverage
+validation criterion is not satisfied. Keep this qualification in later reports;
+do not describe Gate 4 as having passed calibration.
 
 ---
 
@@ -138,7 +145,6 @@ and the PR lists what was not verified.
 
 | Gate | Work | New files |
 |---|---|---|
-| 4 | E1 and E2 core: H1, H2 | `src/e1_transitions.py`, `tests/test_transitions.py` |
 | 5 | Error causes: level vs pattern (bias removed), by channel, count rule and exposure. Descriptive | `src/error_causes.py` |
 | 6 | E3 adaptation: frozen, weekly full retrain, sliding 4/12/26/52 weeks, policy-aware, drift-triggered, fine-tuning; recovery curve on later unseen weeks | `src/adaptation.py` |
 | 6 | E4 drift: KS, MMD, Page-Hinkley, ADWIN. Thresholds from 2023 only; 2024 false alarms; delay after Jan 5, 2025. Report alarms around Dec 30 - Jan 1 apart, since recording changed then | `src/drift.py` |
@@ -149,6 +155,8 @@ and the PR lists what was not verified.
 1. **Coverage simulation** on pre-policy data with no shift: 95% intervals should cover near 95%. Report the actual rate.
    Preliminary legacy-segment implementation and measured rates are in `docs/g4_bootstrap_coverage.md`.
    Review its undercoverage and limited panel scope before treating coverage as validated.
+   Zone-panel diagnostics now run for both primary models, all rules and horizons;
+   see `g4_zone_coverage.csv`. Report measured rates, including undercoverage.
 2. **Tests with synthetic data:** windows start on Sunday, match by weekday and have 364 target days; training ends at
    first target - `h` and spans 364 days; the contrast recovers an injected shift and is near zero without one.
    Implemented; run `python src/e1_transitions.py --synthetic-check` and `python tests/test_transitions.py`.
@@ -164,7 +172,12 @@ and the PR lists what was not verified.
    must be labeled retrospective because October 2023 tuning overlaps its evaluation.
 6. **Estimate** H1 and H2 with a 28-day block bootstrap, 2,000 draws, all units resampled together, arms independent;
    7-day blocks as a check. Apply Holm to the four primary cells only, then the protocol decision rule.
+   Implemented by `src/g4_complete.py`; `g4_contrasts.csv` retains bias and short-window point estimates;
+   `g4_primary_decisions.csv` records four cells per block sensitivity, including open-zero Holm bounds.
 7. **Show** pre-policy pseudo-cutoffs next to the intervals.
+   Implemented: two feasible matched annual cutoffs for both primary models, all
+   four rules and horizons. They are retrospective and highly overlapping.
+   `g4_primary_and_pseudo.png` displays primary estimates/intervals alongside them.
 
 Minimal pattern (one model, one arm):
 ```python

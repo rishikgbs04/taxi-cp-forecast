@@ -1,0 +1,44 @@
+GATE 4 — FROZEN YEARLY TRANSITIONS
+
+Nominal primary decisions, inclusive zone panel, h=1, 28-day blocks.
+All effects and bounds below are percentage points; open zero endpoints exclude zero.
+Coverage is empirical and conditional; decisions are not causal findings.
+
+LightGBM / H1_WAPE: +1.090 pp; nominal 95% [+0.004, +2.039]; Holm-compatible [-0.213, +2.146]; two-sided Holm p=0.0510; cannot tell.
+  Bias contrast: -2.290 pp (nominal 95% [-3.350, -0.713]).
+  Marginal coverage diagnostic: 90.8% (Wilson MC interval 87.9–93.0%).
+LightGBM / H2_WAPE: -5.085 pp; nominal 95% [-6.776, -3.835]; Holm-compatible [-7.083, -0.000); two-sided Holm p=0.0040; not supported.
+  Bias contrast: +7.602 pp (nominal 95% [+5.666, +9.478]).
+  Marginal coverage diagnostic: 90.6% (Wilson MC interval 87.7–92.9%).
+Weekday mean / H1_WAPE: +5.152 pp; nominal 95% [+2.390, +8.338]; Holm-compatible (+0.000, +8.938]; two-sided Holm p=0.0040; supported.
+  Bias contrast: -9.185 pp (nominal 95% [-14.462, -3.799]).
+  Marginal coverage diagnostic: 88.4% (Wilson MC interval 85.3–90.9%).
+Weekday mean / H2_WAPE: -8.364 pp; nominal 95% [-10.685, -6.508]; Holm-compatible [-11.059, -0.000); two-sided Holm p=0.0040; not supported.
+  Bias contrast: +8.070 pp (nominal 95% [+5.109, +10.919]).
+  Marginal coverage diagnostic: 92.6% (Wilson MC interval 90.0–94.6%).
+
+COUNT-RULE COMPARISON (h=1, main annual contrast, nominal 28-day intervals)
+published / LightGBM / H1_WAPE: +0.464 pp [-0.642, +1.512]; bias contrast -1.407 pp; unadjusted not supported.
+published / LightGBM / H2_WAPE: -3.164 pp [-4.393, -2.037]; bias contrast +4.942 pp; unadjusted not supported.
+published / Weekday mean / H1_WAPE: +2.519 pp [-0.348, +5.602]; bias contrast -4.700 pp; unadjusted cannot tell.
+published / Weekday mean / H2_WAPE: -7.461 pp [-9.568, -5.545]; bias contrast +7.339 pp; unadjusted not supported.
+corrected / LightGBM / H1_WAPE: +0.744 pp [-0.302, +1.654]; bias contrast -1.894 pp; unadjusted not supported.
+corrected / LightGBM / H2_WAPE: -4.272 pp [-5.752, -3.134]; bias contrast +6.704 pp; unadjusted not supported.
+corrected / Weekday mean / H1_WAPE: +4.256 pp [+1.536, +7.330]; bias contrast -7.721 pp; unadjusted supported.
+corrected / Weekday mean / H2_WAPE: -8.220 pp [-10.494, -6.344]; bias contrast +8.023 pp; unadjusted not supported.
+nonflex / LightGBM / H1_WAPE: -0.520 pp [-1.683, +0.506]; bias contrast +0.588 pp; unadjusted not supported.
+nonflex / LightGBM / H2_WAPE: -0.339 pp [-1.008, +0.296]; bias contrast +0.182 pp; unadjusted not supported.
+nonflex / Weekday mean / H1_WAPE: -0.161 pp [-3.831, +3.296]; bias contrast +0.335 pp; unadjusted cannot tell.
+nonflex / Weekday mean / H2_WAPE: -1.738 pp [-3.641, +0.014]; bias contrast +1.284 pp; unadjusted cannot tell.
+inclusive / LightGBM / H1_WAPE: +1.090 pp [+0.004, +2.039]; bias contrast -2.290 pp; unadjusted supported.
+inclusive / LightGBM / H2_WAPE: -5.085 pp [-6.776, -3.835]; bias contrast +7.602 pp; unadjusted not supported.
+inclusive / Weekday mean / H1_WAPE: +5.152 pp [+2.390, +8.338]; bias contrast -9.185 pp; unadjusted supported.
+inclusive / Weekday mean / H2_WAPE: -8.364 pp [-10.685, -6.508]; bias contrast +8.070 pp; unadjusted not supported.
+
+Coverage: 166 of 192 model/rule/horizon/metric/block cells have MC upper bounds below 95%; 8 have MC lower bounds above 95%.
+These are descriptive diagnostics across many cells, not multiplicity-adjusted coverage tests.
+Calibration conclusion: nominal 95% coverage is not validated by this generator; treat nominal decisions as provisional.
+The calibration checks marginal intervals, not simultaneous Holm coverage or yearly transition variability.
+Pseudo-cutoffs: 2023-12-24, 2023-12-31; highly overlapping annual windows.
+All pseudo comparisons are retrospective because October 2023 tuning overlaps the control targets.
+September 2026 remains untouched. Python 3.12 locked environment has not been verified.

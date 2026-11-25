@@ -1,0 +1,39 @@
+{
+  "seed": 20261124,
+  "resamples": 2000,
+  "coverage_simulations": 500,
+  "inference_blocks": [
+    28,
+    7
+  ],
+  "contrast_rows": 25200,
+  "primary_cells": 4,
+  "primary_block": 28,
+  "margin": 0.02,
+  "pseudo_cutoffs": [
+    "2023-12-24",
+    "2023-12-31"
+  ],
+  "forecasts_sha256": "c5f51be19085f85a8bd7689f1ed0dc56ee922f8423c6c2197302fcd62104910e",
+  "selection_sha256": "ffaff91aeb2d61510ce084eb3618c14a8281cb0cabff7bf046f2f7831861cf93",
+  "processed_source_sha256": "370c5f4aceded3f006ff0b28819d711d24879a5a4c5a1be62cfd31e5271c0744",
+  "intervals": "95% percentile, independent arms, joint unit day draws; zero outage slots retained",
+  "primary_adjustment": "four cells only; two-sided Holm p-values; compatible directional Holm bounds at alpha/2 per tail",
+  "bounds_reference": "https://doi.org/10.1002/sim.3338",
+  "open_zero_bounds": "a zero lower/upper marked open excludes zero; do not read it as a closed interval",
+  "bootstrap_pvalues": "percentile sign-tail Monte Carlo tests with +1 correction; approximate, not exact randomization tests",
+  "coverage_scope": "24 pre-policy zone calibrations: four rules, three horizons, two primary models; unadjusted marginal intervals",
+  "coverage_dates": [
+    "2024-01-07",
+    "2024-12-28"
+  ],
+  "coverage_limit": "conditional empirical-null generator; does not validate familywise Holm coverage or year-to-year variation",
+  "pseudo_limit": "two highly overlapping annual cutoffs; retrospective October 2023 tuning overlaps control targets; descriptive, not independent null replications",
+  "decision_limit": "nominal protocol decisions remain provisional where empirical coverage is inadequate",
+  "holdout": "September 2026 never opened, downloaded or scored",
+  "environment": {
+    "python": "3.13.12",
+    "numpy": "2.2.3",
+    "pandas": "2.3.3"
+  }
+}
