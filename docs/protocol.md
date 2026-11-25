@@ -3,6 +3,9 @@
 Status: **draft for team sign-off.** No excess-degradation or exposure-contrast estimate is computed until
 all three members agree. After sign-off, every change is dated in the log at the end.
 
+Execution override: Akarsh authorized proceeding without team signatures on
+2026-11-24; see the log. The evaluation design below remains unchanged.
+
 | Member | Read and agreed (date) |
 |---|---|
 | Rishik | |
@@ -98,3 +101,4 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 
 ## Log
 - 2026-11-23: first draft.
+- 2026-11-24: Akarsh explicitly overrode the team sign-off prerequisite and authorized proceeding with pending features and real-data experiments. Agreement cells remain unchanged. The evaluation design and September holdout restriction remain in force.

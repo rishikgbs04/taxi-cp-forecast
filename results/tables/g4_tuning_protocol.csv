@@ -1,0 +1,7 @@
+h,normalize,rule,unit,log1p,train_start,train_end,train_calendar_days,train_label_days,train_rows,validation_start,validation_end,validation_days,validation_rows,units
+1,False,inclusive,zone,True,2022-10-02,2023-09-30,364,360,21600,2023-10-01,2023-10-31,31,1860,60
+1,True,inclusive,zone,True,2022-10-02,2023-09-30,364,360,21600,2023-10-01,2023-10-31,31,1860,60
+7,False,inclusive,zone,True,2022-09-26,2023-09-24,364,360,21600,2023-10-01,2023-10-31,31,1860,60
+7,True,inclusive,zone,True,2022-09-26,2023-09-24,364,360,21600,2023-10-01,2023-10-31,31,1860,60
+28,False,inclusive,zone,True,2022-09-05,2023-09-03,364,362,21720,2023-10-01,2023-10-31,31,1860,60
+28,True,inclusive,zone,True,2022-09-05,2023-09-03,364,362,21720,2023-10-01,2023-10-31,31,1860,60
