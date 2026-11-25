@@ -44,6 +44,7 @@ the matched 2023-to-2024 historical control remains pending.
 | `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
 | `src/coverage_simulation.py` | Gate 4 preliminary no-shift bootstrap coverage simulation on pre-policy legacy forecasts |
 | `src/e1_transitions.py`, `tests/test_transitions.py` | Gate 4 transition schedules, origin-safe arm fitting and synthetic shift checks |
+| `src/g4_tuning.py`, `tests/test_g4_tuning.py` | October 2023 zone-panel tuning with origin-safe training and one shared selection for both arms |
 | `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
 | `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
@@ -72,6 +73,34 @@ python tests/test_transitions.py
 These write `results/tables/g4_transition_*`. The CLI only runs toy data; the
 real transition study remains pending. See
 [`docs/g4_transition_validation.md`](docs/g4_transition_validation.md).
+
+Gate 4 tuning uses the inclusive zone panel and the protocol grid:
+
+```bash
+python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
+python src/ingest_tlc.py build
+python src/g4_tuning.py
+python tests/test_g4_tuning.py
+```
+
+Tuning validates only on October 1-31, 2023. Each horizon trains on 364 calendar
+days ending at October 1 minus h, excluding outage labels. Zone features use
+log1p. Each candidate's pooled WAPE is averaged equally over horizons 1/7/28
+and the plain/normalized variants, selecting one Ridge alpha and one LightGBM
+leaves/trees pair for all later arms. Exact ties follow grid order. The 72
+candidate scores, six fit/split records and selection metadata are saved to
+`g4_tuning.csv`, `g4_tuning_protocol.csv` and `g4_selected_hparams.json` under
+`results/tables/`. Existing tuning outputs cause the command to stop so the
+saved selection is reused. Legacy experiment outputs are preserved.
+
+The real-data tuning run is complete. All 52 tests pass, including five new
+tuning tests; raw-panel validation reports PASS. Verification used local Python
+3.13.12 rather than the locked Python 3.12 environment. The full legacy
+experiment pipeline was not rerun. Real transition fitting and contrasts are next.
+
+The project owner explicitly overrode the sign-off prerequisite on November 24,
+2026; the pending team signatures no longer block this work. Coverage limitations
+still need reporting, and September 2026 remains reserved for Gate 8.
 
 ## Data
 
