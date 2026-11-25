@@ -43,6 +43,7 @@ The research question and H1-H4 are as proposed. The raw data showed problems th
 | `src/features.py`, `src/models.py` | Any set of units; `log1p` option for zones with zero days; calendars from 2021 |
 | `src/evaluate.py` | Bootstrap accepts zero actuals |
 | `src/experiments.py` | Origin-safe E0 and E1 |
+| `src/e1_transitions.py`, `src/coverage_simulation.py` (new, Akarsh) | Transition windows, checked arm fitting, synthetic shifts; three-segment coverage simulation |
 | `src/g4_estimate.py` (new) | Gate 4: `tune`, `coverage`, `power`, and the locked `estimate` command |
 | `tests/test_g4_estimate.py` (new) | 25 tests: windows, leakage, H1/H2 math, Holm, calibration, sign-off lock, full `estimate` run on synthetic demand |
 | `tests/test_panel.py` (new), `tests/test_ingest.py` | Leakage, zeros, pooling, outages, exposure, origin checks |
@@ -78,7 +79,13 @@ all zones, H2 shifts to inside zones only.
 
 ### Status
 - **Gates 0-3** (lock, data, panels, exposure): built.
-- **Gate 4:** code, tests, tuning, coverage and power done. `estimate` stays locked until sign-off.
+- **Gate 4:** code, tests, tuning, coverage and power done. `estimate` stays locked until sign-off. Two pieces:
+  - Akarsh: `src/e1_transitions.py` (windows, arm fitting, synthetic checks) and `src/coverage_simulation.py` (preliminary
+    coverage on three segments). See `docs/g4_transition_validation.md` and `docs/g4_bootstrap_coverage.md`. These found
+    undercoverage and asked for a repeat on the zone panel.
+  - Nitin: `src/g4_estimate.py` does that repeat on the 60-unit zone panel, calibrates the intervals, and holds the locked
+    estimator. Use its coverage numbers for the zone-panel study.
+  - Tests check that both use the same training and target windows, and give the same LightGBM forecasts.
 - **Gate 5 onward:** not started.
 
 **Under the new design, no excess-degradation (H1) or exposure-contrast (H2) estimate has been computed.** The
@@ -133,7 +140,7 @@ Python 3.12. Use Bash (Git Bash on Windows).
 python -m venv .venv
 source .venv/bin/activate            # Windows Git Bash: source .venv/Scripts/activate
 pip install -r requirements-lock.txt
-for t in tests/test_*.py; do python "$t" || break; done     # seven files, no raw data needed
+for t in tests/test_*.py; do python "$t" || break; done     # nine files, no raw data needed
 ```
 Raw data (about 3.3 GB, 59 files) is needed for Gate 4 and later:
 ```bash
@@ -222,6 +229,7 @@ pred = predict_arm(fr, wide, first_target, h, zoo(h, load_tuned()))
   contains calibration and LightGBM as the only primary model; earlier versions are outdated.
 - In the report, state that weekday mean was moved to secondary before any H1 or H2 estimate, but after checkpoint results
   for 2025 had been seen.
+- Gate 4 now has two arm-fitting paths (`fit_arm` and `predict_arm`). They agree; decide whether to keep both.
 - Open the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
   and confirm that `payment_type = 0` is Flex Fare. This was taken from a search result only.
 - Nobody knows why some Flex Fare rows have negative fares. Use the rules to bound it; do not invent a reason.

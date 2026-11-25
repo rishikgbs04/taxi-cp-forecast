@@ -1,0 +1,17 @@
+{
+  "scope": "synthetic checks only; no real H1/H2 estimates",
+  "generator": "three toy units with a deterministic weekly pattern",
+  "forecast_model": "frozen training-weekday mean",
+  "inside_demand_shift": 0.25,
+  "horizons": [
+    1,
+    7,
+    28
+  ],
+  "signoff_required_for_real_study": true,
+  "environment": {
+    "python": "3.13.12",
+    "numpy": "2.2.3",
+    "pandas": "2.3.3"
+  }
+}

@@ -103,9 +103,14 @@ ESTIMANDS = ["H1", "H2", "adjacent - outside"]
 
 
 def daily_array(pred, group):
+    """Outage days keep their calendar position with zero error and zero demand, so blocks stay calendar blocks."""
     p = pred.assign(g=pred.segment.map(group), ae=(pred.yhat - pred.y).abs())
     wide = p.pivot_table(index="date", columns="g", values=["ae", "y"], aggfunc="sum").sort_index()
-    return np.stack([wide[c].reindex(columns=GROUPS).to_numpy(float) for c in ("ae", "y")], axis=2)
+    days = pd.date_range(wide.index.min(), wide.index.max())
+    if len(days.difference(wide.index).difference(OUTAGES)):
+        raise ValueError("missing target days that are not recorded outages")
+    return np.stack([wide[c].reindex(index=days, columns=GROUPS, fill_value=0.0).to_numpy(float)
+                     for c in ("ae", "y")], axis=2)
 
 
 def resample_weights(n, block, n_boot, rng):
@@ -253,10 +258,13 @@ def error_process(arrays, dates, n_rep=200, seed=0):
     between groups and models is kept. Least squares understates persistence in one year of data, so the
     coefficients get a bootstrap bias correction, shrunk where it would push the root above MAX_ROOT."""
     first = next(iter(arrays.values()))
-    x = np.column_stack([np.log(first[:, :, 1])] + [np.log(a[:, :, 0] / a[:, :, 1]) for a in arrays.values()])
+    with np.errstate(divide="ignore", invalid="ignore"):          # outage days are zeros: treat them as gaps
+        x = np.column_stack([np.log(first[:, :, 1])] + [np.log(a[:, :, 0] / a[:, :, 1]) for a in arrays.values()])
+    x[~np.isfinite(x)] = np.nan
     proc = {**fit_process(x, dates), "models": list(arrays)}
-    sunday = pd.date_range("2023-01-01", periods=len(dates))
-    sims = simulate(proc, n_rep, len(dates), np.random.default_rng(seed))
+    n = int(np.isfinite(x).all(axis=1).sum())                     # days with data
+    sunday = pd.date_range("2023-01-01", periods=n)
+    sims = simulate(proc, n_rep, n, np.random.default_rng(seed))
     bias = np.mean([fit_process(q, sunday)["coef"] for q in sims], axis=0) - proc["coef"]
     coef = proc["coef"].copy()
     for j, c in enumerate(proc["coef"]):
@@ -339,7 +347,7 @@ def pre_policy_process(fr, wide, group, arm, h):
     days = min(DAYS, (PRE_POLICY_END - ARMS[arm]).days + 1)
     pred = predict_arm(fr, wide, ARMS[arm], h, zoo(h, load_tuned()), days)
     by = {n: daily_array(p, group) for n, p in pred.groupby("model", sort=False)}
-    return error_process(by, pd.DatetimeIndex(sorted(pred.date.unique())))
+    return error_process(by, pd.date_range(pred.date.min(), pred.date.max()))
 
 
 def power(n_sim=300):
@@ -474,7 +482,7 @@ def estimate():
                 for first in pd.date_range("2023-01-08", PRE_POLICY_END - (DAYS - 1) * DAY, freq="28D"):
                     p = predict_arm(fr, wide, first, h, zoo(h, hp))
                     for name, q in p.groupby("model", sort=False):
-                        v = contrasts(arm_wape(daily_array(q, group), np.ones((1, q.date.nunique()))))[0]
+                        v = contrasts(arm_wape(daily_array(q, group), np.ones((1, DAYS))))[0]
                         pseudo.append({"h": h, "first_target": first.date(), "model": name, "WAPE": v[0],
                                        "inside - outside": v[1], "adjacent - outside": v[2]})
                 arms_v2 = [predict_arm(fr, wide, ARMS[a], h, zoo(h, hp, HOLIDAY_V2)) for a in (CONTROL, TREATMENT)]

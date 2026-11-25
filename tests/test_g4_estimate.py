@@ -9,8 +9,10 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import e1_transitions as A
 import g4_estimate as E
 from models import LGBMModel, WeekdayClimatology
+from panel import repair_outages
 
 DAYS = pd.Timedelta(days=1)
 GROUP = {"z1": "inside", "z2": "adjacent", "z3": "outside", "z4": "outside"}
@@ -72,7 +74,47 @@ class DesignTest(unittest.TestCase):
             np.testing.assert_allclose(a, b)
 
 
+class AgreementTest(unittest.TestCase):
+    """g4_estimate and e1_transitions were written separately; they must describe the same study."""
+
+    def test_windows_agree(self):
+        for h in E.HORIZONS:
+            for matched in (False, True):
+                for year, w in A.protocol_windows(h, matched).items():
+                    first = E.ARMS[f"{year - 1}-{year % 100}"]
+                    days = E.SHORT_DAYS if matched or year == 2026 else E.DAYS
+                    self.assertEqual((w.train_start, w.train_end), E.train_range(first, h))
+                    self.assertEqual((w.first_target, w.target_end), E.target_range(first, days))
+
+    def test_forecasts_agree(self):
+        rng, idx = np.random.default_rng(14), pd.date_range("2021-10-01", "2025-01-31")
+        wide = pd.DataFrame(rng.poisson(200, (len(idx), 4)).astype(float), index=idx, columns=list(GROUP))
+        for h in E.HORIZONS:
+            for year in (2023, 2024):                 # 2023 targets and 2024 training include outage days
+                first = E.ARMS[f"{year - 1}-{year % 100}"]
+                make = lambda: LGBMModel(n_estimators=10, num_leaves=7)
+                a = A.fit_arm(wide, A.ArmWindow(first, h), make())
+                b = E.predict_arm(E.frames(repair_outages(wide), h), wide, first, h, [(make(), "lags")])
+                m = a.merge(b, on=["date", "segment"], suffixes=("_a", "_b"))
+                self.assertEqual(len(m), len(a))
+                self.assertEqual(len(m), len(b))
+                np.testing.assert_allclose(m.yhat_a, m.yhat_b)
+
+
 class EstimandTest(unittest.TestCase):
+    def test_outage_days_keep_their_position_but_contribute_nothing(self):
+        dates = pd.date_range("2023-01-08", periods=364)
+        pred = pd.DataFrame([(d, u, 100.0, 90.0) for d in dates.difference(E.OUTAGES) for u in GROUP],
+                            columns=["date", "segment", "y", "yhat"])
+        arr = E.daily_array(pred, GROUP)
+        self.assertEqual(arr.shape, (364, 3, 2))
+        gone = dates.isin(E.OUTAGES)
+        self.assertEqual(gone.sum(), 4)
+        self.assertTrue((arr[gone] == 0).all() and (arr[~gone] > 0).all())
+        np.testing.assert_allclose(E.arm_wape(arr, np.ones((1, 364))), 0.1)
+        with self.assertRaises(ValueError):
+            E.daily_array(pred[pred.date != pd.Timestamp("2023-05-01")], GROUP)
+
     def test_daily_array_matches_direct_wape(self):
         rng = np.random.default_rng(1)
         dates = pd.date_range("2024-01-07", periods=40)
