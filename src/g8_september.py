@@ -63,14 +63,14 @@ def difference(daily, strategy, seed=0):
     return point, *interval(draws)
 
 
-def data_check():
+def data_check(raw=None, holdout=None):
     """Flex Fare share of all rows, and share of Flex Fare rows with a negative fare, for three Septembers."""
-    rows = []
-    for label, path in (("2024-09", RAW / "yellow_tripdata_2024-09.parquet"),
-                        ("2025-09", RAW / "yellow_tripdata_2025-09.parquet"), ("2026-09", HOLDOUT_FILE)):
+    raw, holdout, rows = raw or RAW, holdout or HOLDOUT_FILE, []
+    for label, path in (("2024-09", raw / "yellow_tripdata_2024-09.parquet"),
+                        ("2025-09", raw / "yellow_tripdata_2025-09.parquet"), ("2026-09", holdout)):
         n, flex, neg = duckdb.sql(f"""
             SELECT COUNT(*), SUM((payment_type = 0)::INT), SUM((payment_type = 0 AND fare_amount < 0)::INT)
-            FROM read_parquet('{path.as_posix()}')""").fetchone()
+            FROM read_parquet('{path.as_posix()}')""").fetchall()[0]
         rows.append({"month": label, "rows": n, "flex_share": flex / n, "negative_share_of_flex": neg / max(flex, 1)})
     return pd.DataFrame(rows)
 

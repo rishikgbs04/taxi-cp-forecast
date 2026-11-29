@@ -1,0 +1,17 @@
+rule,h,september,strategy,gain
+inclusive,1,2024,weekly full retrain,-0.0019275220697472328
+inclusive,1,2024,sliding 52w,0.0009445003593223475
+inclusive,1,2025,weekly full retrain,0.019707720160750217
+inclusive,1,2025,sliding 52w,0.018713860820066954
+inclusive,7,2024,weekly full retrain,-0.004203934472877778
+inclusive,7,2024,sliding 52w,-0.0009760009444485563
+inclusive,7,2025,weekly full retrain,0.021166274471921064
+inclusive,7,2025,sliding 52w,0.018908287606985177
+nonflex,1,2024,weekly full retrain,0.0018399667140089609
+nonflex,1,2024,sliding 52w,0.0007884164906691385
+nonflex,1,2025,weekly full retrain,-0.000892162104278617
+nonflex,1,2025,sliding 52w,0.0009888467720804385
+nonflex,7,2024,weekly full retrain,-0.0013800511150840605
+nonflex,7,2024,sliding 52w,-1.2736739396140363e-05
+nonflex,7,2025,weekly full retrain,-0.0008877296964891634
+nonflex,7,2025,sliding 52w,-6.518731026916083e-05

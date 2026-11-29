@@ -81,6 +81,18 @@ class G8Test(unittest.TestCase):
             with patch.object(G.panel, "PROCESSED", old), self.assertRaises(AssertionError):
                 G.check_build(new, {})
 
+    def test_data_check_counts_flex_rows_and_negative_fares(self):
+        with tempfile.TemporaryDirectory() as t:
+            raw = Path(t)
+            for name, pay, fare in (("yellow_tripdata_2024-09.parquet", [0, 1, 1, 1], [5, 5, 5, 5]),
+                                    ("yellow_tripdata_2025-09.parquet", [0, 0, 1, 2], [-5, 5, 5, 5]),
+                                    ("sep26.parquet", [0, 0, 0, 1], [5, 5, 5, -5])):
+                pd.DataFrame({"payment_type": pay, "fare_amount": fare}).to_parquet(raw / name)
+            c = G.data_check(raw, raw / "sep26.parquet").set_index("month")
+        self.assertEqual(c.flex_share["2024-09"], 0.25)
+        self.assertEqual(c.negative_share_of_flex["2025-09"], 0.5)
+        self.assertEqual(c.negative_share_of_flex["2026-09"], 0.0)
+
     def test_refuses_to_score_twice(self):
         with tempfile.TemporaryDirectory() as t, patch.object(G, "TABLES", Path(t)), \
                 patch.object(G, "build_holdout_panel") as build:
