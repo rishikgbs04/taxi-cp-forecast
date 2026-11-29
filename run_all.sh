@@ -19,4 +19,7 @@ python tests/test_anomaly_iteration.py
 python tests/test_panel.py
 python tests/test_coverage_simulation.py
 python tests/test_transitions.py
-python tests/test_g4_estimate.py
+python tests/test_g4_tuning.py
+python tests/test_g4_transitions.py
+python tests/test_g4_inference.py
+python tests/test_g4_calibration.py

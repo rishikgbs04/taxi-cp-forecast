@@ -21,8 +21,8 @@ in both legacy and fixed-baseline diagnostics. Run `python src/experiments.py --
 for independent baseline settings, saved as `e1_fixed_baseline_*` without changing
 legacy tables. `e0_protocol.csv` and `e1_fixed_baseline_protocol.csv` record the
 dates and settings. E0 saves corrected selections as `e0_*_origin_safe`;
-legacy walk-forward settings remain unchanged. January 2026 is a post-policy diagnostic;
-the matched 2023-to-2024 historical control remains pending.
+legacy walk-forward settings remain unchanged. January 2026 is a post-policy diagnostic.
+The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transitions.py`.
 
 ## Layout
 
@@ -44,10 +44,16 @@ the matched 2023-to-2024 historical control remains pending.
 | `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
 | `src/coverage_simulation.py` | Gate 4 preliminary no-shift bootstrap coverage simulation on pre-policy legacy forecasts |
 | `src/e1_transitions.py`, `tests/test_transitions.py` | Gate 4 transition schedules, origin-safe arm fitting and synthetic shift checks |
+| `src/g4_tuning.py`, `tests/test_g4_tuning.py` | October 2023 zone-panel tuning with origin-safe training and one shared selection for both arms |
+| `src/g4_transitions.py`, `tests/test_g4_transitions.py` | Real-data frozen yearly arms for four rules, with pooled/exposure/event metrics and matched descriptive spans |
+| `src/g4_inference.py`, `src/g4_complete.py` | H1/H2 contrasts, block-bootstrap intervals, primary Holm bounds, zone coverage and pre-policy pseudo-cutoffs |
+| `src/g4_report.py`, `run_gate4.sh` | Reproduce Gate 4 completion tables, findings and scientific figures from saved yearly forecasts |
 | `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
-| `src/g4_estimate.py` | Gate 4: October 2023 tuning, interval coverage and calibration, H1/H2 estimates (locked until sign-off) |
-| `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
+| `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
+| `src/g4_calibration.py`, `tests/test_g4_calibration.py` | Zone-panel interval calibration (coverage, power) and its application to the saved Gate 4 contrasts |
+| `docs/g4_interpretation.md` | Calibrated primary cells; H1 and H2 next to years without a toll |
+| `docs/protocol.md` | E1/E2 evaluation protocol; Gate 4 ran from this draft without team sign-off |
 | `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
 
@@ -61,7 +67,8 @@ python tests/test_coverage_simulation.py
 Results are saved as `results/tables/g4_bootstrap_coverage*`. See
 [`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md) for the measured
 undercoverage and the distinction between this three-segment simulation and
-the pending zone-panel evaluation. Real H1/H2 estimation still requires team sign-off.
+the pending zone-panel coverage evaluation. Akarsh's sign-off override is
+recorded in `docs/protocol.md`.
 
 Gate 4's transition-window and synthetic-shift checks also run without raw data:
 
@@ -70,9 +77,85 @@ python src/e1_transitions.py --synthetic-check
 python tests/test_transitions.py
 ```
 
-These write `results/tables/g4_transition_*`. The CLI only runs toy data; the
-real transition study remains pending. See
+These write the synthetic `results/tables/g4_transition_*` diagnostics. This
+CLI only runs toy data; real fitting uses the separate command below. See
 [`docs/g4_transition_validation.md`](docs/g4_transition_validation.md).
+
+Gate 4 tuning uses the inclusive zone panel and the protocol grid:
+
+```bash
+python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
+python src/ingest_tlc.py build
+python src/g4_tuning.py
+python tests/test_g4_tuning.py
+```
+
+Tuning validates only on October 1-31, 2023. Each horizon trains on 364 calendar
+days ending at October 1 minus h, excluding outage labels. Zone features use
+log1p. Each candidate's pooled WAPE is averaged equally over horizons 1/7/28
+and the plain/normalized variants, selecting one Ridge alpha and one LightGBM
+leaves/trees pair for all later arms. Exact ties follow grid order. The 72
+candidate scores, six fit/split records and selection metadata are saved to
+`g4_tuning.csv`, `g4_tuning_protocol.csv` and `g4_selected_hparams.json` under
+`results/tables/`. Existing tuning outputs cause the command to stop so the
+saved selection is reused. Legacy experiment outputs are preserved.
+
+The real-data tuning run is complete. All 52 tests pass, including five new
+tuning tests; raw-panel validation reports PASS. Verification used local Python
+3.13.12 rather than the locked Python 3.12 environment. The full legacy
+experiment pipeline was not rerun.
+
+Fit the real yearly arms using the saved tuning selection:
+
+```bash
+python src/g4_transitions.py
+python tests/test_g4_transitions.py
+```
+
+This fits all seven models for four count rules, three horizons and the
+2023/2024/2025/2026 arms, saving zone forecasts, pooled/exposure-group metrics,
+event-window metrics and fit provenance. The 2026 descriptive evaluation ends
+August 31; matched 240-day summaries for earlier years reuse the same fits.
+The runner preserves existing outputs and checks that the data, units and
+exposure mapping agree with the saved tuning source. See
+[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md).
+The full real-data fitting run and saved-output audit passed. All 59 tests
+pass, including seven new real-transition tests.
+
+Complete Gate 4 inference and diagnostics from those saved forecasts:
+
+```bash
+bash run_gate4.sh
+python -m unittest discover -s tests -v
+```
+
+The command produces annual and matched descriptive H1/H2 and bias contrasts,
+2,000-draw independent-arm intervals with 28-day and 7-day blocks, four-cell
+Holm inference, pre-policy zone-panel coverage simulations, and matched annual
+pseudo-cutoffs. Windows under 28 days have no intervals. See
+`results/tables/g4_findings.txt`, `g4_primary_decisions.csv`, and the
+`g4_primary_and_pseudo.png` / `g4_zone_coverage.png` figures. Full methods,
+output schemas and qualifications are in
+[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md#gate-4-completion-inference-and-diagnostics).
+The calibration reports measured coverage rather than assuming nominal 95%;
+primary decisions remain nominal and must be interpreted with those limits.
+Existing completion outputs are preserved. If only figure rendering needs
+retrying, run `python src/g4_report.py` after preserving any partial report files.
+
+Akarsh overrode the sign-off prerequisite on November 24, 2026; Rishik and Nitin had
+not signed. Coverage limitations still need reporting, and September 2026 remains
+reserved for Gate 8.
+
+Zone-panel calibration and interpretation (no refitting; reads the saved forecasts):
+
+```bash
+python src/g4_calibration.py coverage   # about 12 min; factors already committed
+python src/g4_calibration.py power      # about 3 min
+python src/g4_calibration.py apply      # under 1 min; checks it reproduces g4_contrasts.csv first
+```
+
+See [`docs/g4_interpretation.md`](docs/g4_interpretation.md): with calibrated intervals weekday mean H1 becomes
+"cannot tell"; LightGBM H1 matches an ordinary year; H2 is a Flex Fare effect, not toll exposure.
 
 ## Data
 

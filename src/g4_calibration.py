@@ -1,27 +1,26 @@
-"""Gate 4: year-over-year transitions for H1 (excess degradation) and H2 (spatial concentration).
+"""Gate 4 interval calibration on the zone panel, applied to the saved Gate 4 results.
 
-    python src/g4_estimate.py tune       October 2023 tuning (pre-policy data only)
-    python src/g4_estimate.py coverage   interval coverage on simulated no-change data, and calibration
-    python src/g4_estimate.py power      chance of "supported" when a known shift is added
-    python src/g4_estimate.py estimate   H1 and H2; refuses to run until docs/protocol.md is signed
+    python src/g4_calibration.py coverage   interval coverage on simulated no-change years, and calibration factors
+    python src/g4_calibration.py power      chance of "supported" when a known shift is added
+    python src/g4_calibration.py apply      calibrated intervals for the saved Gate 4 contrasts, and interpretation tables
 
-Every arm trains on the 364 days ending at first target - h and is scored, frozen, on the next
-364 target days. All arms start on a Sunday, so weekdays match. Definitions are in docs/protocol.md.
+`coverage` and `power` use pre-policy targets only (to 2024-12-28). Their factors were fixed on 2026-11-24, before any
+H1 or H2 estimate existed. `apply` reads the forecasts written by g4_transitions.py and reproduces the bootstrap draws
+of g4_complete.py exactly, then widens them; it fits nothing.
 """
 import json
-import re
 import sys
 
 import numpy as np
 import pandas as pd
 
-from data import RESULTS, ROOT
-from evaluate import _block_idx, metrics
+from data import RESULTS
+from evaluate import _block_idx
 from experiments import _clean, _rows
-from features import HOLIDAY_V2, build_features
+from features import build_features
 from ingest_tlc import RULES
 from models import LGBMModel, RidgeModel, SeasonalNaive, WeekdayClimatology
-from panel import GROUPS, OUTAGES, drop_outages, load_exposure, load_panel
+from panel import GROUPS, OUTAGES, drop_outages, load_panel
 
 TABLES = RESULTS / "tables"
 DAY = pd.Timedelta(days=1)
@@ -31,26 +30,12 @@ ARMS = {"2022-23": pd.Timestamp("2023-01-08"), "2023-24": pd.Timestamp("2024-01-
 CONTROL, TREATMENT = "2023-24", "2024-25"
 SHORT_DAYS = 240                                  # 2026-01-04 .. 2026-08-31
 PRE_POLICY_END = pd.Timestamp("2024-12-28")       # before the fare-recording change
+# The simulated Holm decisions in g4_power.csv / g4_coverage.csv test LightGBM alone (two cells). The analysis that
+# was run (g4_complete.py) used four cells; `apply` follows it.
 PRIMARY_RULE, PRIMARY_H, PRIMARY_MODELS = "inclusive", 1, ["LightGBM"]
 SIMULATED_MODELS = ["Weekday mean", "LightGBM"]   # coverage is also shown for the level reference
-EVENT_WINDOWS = {"1-7": (1, 7), "8-28": (8, 28), "29-90": (29, 90), "91-364": (91, 364)}
 BLOCK, N_BOOT, MARGIN, ALPHA = 28, 2000, 0.02, 0.05
-RIDGE_GRID, LEAVES, TREES = [10, 100, 300, 1000, 3000, 10000], [7, 15, 31], [200, 400]
-HPARAMS = TABLES / "g4_selected_hparams.json"
-
-
-# ---------------------------------------------------------------- sign-off
-def unsigned(text: str) -> list[str]:
-    """Members whose sign-off cell in the protocol holds no date."""
-    rows = re.findall(r"^\| (Rishik|Nitin|Akarsh) \|(.*)\|\s*$", text, flags=re.M)
-    signed = {name for name, cell in rows if re.search(r"\d{4}-\d{2}-\d{2}", cell)}
-    return [m for m in ("Rishik", "Nitin", "Akarsh") if m not in signed]
-
-
-def require_signoff(path=ROOT / "docs" / "protocol.md"):
-    missing = unsigned(path.read_text(encoding="utf-8"))
-    if missing:
-        sys.exit(f"Stopped: docs/protocol.md is not signed by {', '.join(missing)}.")
+HPARAMS = TABLES / "g4_selected_hparams.json"           # written by g4_tuning.py
 
 
 # ---------------------------------------------------------------- fitting
@@ -93,7 +78,8 @@ def predict_arm(fr, wide, first, h, models, days=DAYS):
 
 
 def load_tuned():
-    return json.loads(HPARAMS.read_text())
+    hp = json.loads(HPARAMS.read_text())
+    return {k: hp[k] for k in ("ridge_alpha", "lgbm_leaves", "lgbm_trees")}
 
 
 # ---------------------------------------------------------------- estimands
@@ -192,31 +178,6 @@ def decide(lo, hi, stopped=False):
     if inside or (not stopped and hi < 0):
         return "not supported"
     return "cannot tell"
-
-
-# ---------------------------------------------------------------- tuning
-def tune():
-    """October 2023 on the zone panel, primary rule, averaged over horizons and level-normalization."""
-    wide, _ = load_panel(PRIMARY_RULE, "zone")
-    first, days, rows = pd.Timestamp("2023-10-01"), 31, []
-    for h in HORIZONS:
-        fr = frames(wide, h)
-        for norm in (False, True):
-            grid = [("ridge", str(a), RidgeModel(alpha=a, normalize=norm)) for a in RIDGE_GRID]
-            grid += [("lgbm", f"{nl}/{nt}", LGBMModel(normalize=norm, num_leaves=nl, n_estimators=nt))
-                     for nl in LEAVES for nt in TREES]
-            for family, param, model in grid:
-                p = predict_arm(fr, wide, first, h, [(model, "norm" if norm else "lags")], days)
-                rows.append({"family": family, "param": param, "norm": norm, "h": h,
-                             "WAPE": metrics(p.y, p.yhat)["WAPE"]})
-        print("tuned h", h, flush=True)
-    res = pd.DataFrame(rows)
-    res.to_csv(TABLES / "g4_tuning.csv", index=False)
-    avg = res.groupby(["family", "param"])["WAPE"].mean()
-    nl, nt = avg["lgbm"].idxmin().split("/")
-    best = {"ridge_alpha": float(avg["ridge"].idxmin()), "lgbm_leaves": int(nl), "lgbm_trees": int(nt)}
-    HPARAMS.write_text(json.dumps(best, indent=2))
-    print(avg.round(5).to_string(), "\nselected", best)
 
 
 # ---------------------------------------------------------------- coverage simulation
@@ -407,101 +368,99 @@ def coverage(n_sim=1000):
     pd.concat(out, ignore_index=True).to_csv(TABLES / "g4_coverage.csv", index=False)
 
 
-# ---------------------------------------------------------------- estimates (after sign-off only)
-def metric_rows(pred, group, keys):
-    p = pred.assign(group=pred.segment.map(group))
-    parts = [p.assign(group="all"), p]
-    return [{**keys, "model": m, "group": g, **metrics(q.y, q.yhat)}
-            for part in parts for (m, g), q in part.groupby(["model", "group"], sort=False)]
+# ---------------------------------------------------------------- calibrating the saved Gate 4 results
+COMPARISONS = {"main": (2024, 2025), "historical_sensitivity": (2023, 2024)}
+WAPE_METRICS = {"H1_WAPE": "H1", "H2_WAPE": "H2"}
+RUN_PRIMARY = ("Weekday mean", "LightGBM")        # the four cells g4_complete.py adjusted together
+SEED = 20261124
 
 
-def excess_rows(control, treatment, group, keys, blocks=(BLOCK, 7), factors=None):
-    """95% intervals. Calibration factors were computed for 364-day arms and 28-day blocks, so they are
-    applied to those only; other rows keep the plain bootstrap and say so."""
-    out = []
-    for name in control.model.unique():
-        c, t = (daily_array(a[a.model == name], group) for a in (control, treatment))
-        for block in blocks:
-            point, draws = excess(c, t, block)
-            for j, e in enumerate(ESTIMANDS):
-                f = (factors or {}).get((keys["h"], name, e)) if block == BLOCK else None
-                lo, hi = interval(widen(point[j], draws[:, j], f or 1.0))
-                out.append({**keys, "model": name, "estimand": e, "block": block, "calibrated": f is not None,
-                            "estimate": point[j], "lo95": lo, "hi95": hi})
-    return out
+def recalibrate(components, factors, seed=SEED):
+    """Calibrated intervals for every saved 364-day contrast, and the four-cell Holm family as it was run.
 
-
-def event_rows(control, treatment, group, keys):
-    """Point estimates under 28 days; 7-day blocks when a window is shorter than four 28-day blocks."""
-    out = []
-    for label, (a, b) in EVENT_WINDOWS.items():
-        n = b - a + 1
-        cut = [p[p.date.between(ARMS[arm] + (a - 1) * DAY, ARMS[arm] + (b - 1) * DAY)]
-               for p, arm in ((control, CONTROL), (treatment, TREATMENT))]
-        rows = excess_rows(*cut, group, {**keys, "window": label}, blocks=(BLOCK if n >= 4 * BLOCK else 7,))
-        out += [{**r, "lo95": np.nan, "hi95": np.nan, "block": 0} if n < 28 else r for r in rows]
-    return out
-
-
-def estimate():
-    require_signoff()
-    hp, factors = load_tuned(), load_factors()
-    touch = load_exposure()["touch_share_2024"]          # secondary exposure; single zones only
-    m_rows, e_rows, w_rows, u_rows, s_rows, pseudo, primary = [], [], [], [], [], [], {}
-    for rule in RULES:
-        wide, group = load_panel(rule, "zone")
+    components: (rule, h, model, year) -> daily arrays from g4_complete.load_components.
+    factors: (h, model, "H1" | "H2") -> widening factor from g4_calibration.csv.
+    Draws use g4_complete's seeds, so factor 1 returns its intervals exactly."""
+    from g4_complete import seed_for
+    from g4_inference import METRICS, contrast, decision, holm_intervals
+    rows, primary = [], {}
+    rules = sorted({k[0] for k in components}, key=RULES.index)
+    models = list(dict.fromkeys(k[2] for k in components))
+    for rule in rules:
         for h in HORIZONS:
-            fr, keys = frames(wide, h), {"rule": rule, "h": h}
-            arms = {a: predict_arm(fr, wide, first, h, zoo(h, hp), SHORT_DAYS if a == "2025-26" else DAYS)
-                    for a, first in ARMS.items()}
-            short = {a: p[p.date < ARMS[a] + SHORT_DAYS * DAY] for a, p in arms.items()}
-            for a, p in arms.items():
-                m_rows += metric_rows(p, group, {**keys, "arm": a, "days": p.date.nunique()})
-            e_rows += excess_rows(arms[CONTROL], arms[TREATMENT], group, {**keys, "comparison": "primary"}, factors=factors)
-            e_rows += excess_rows(arms["2022-23"], arms[TREATMENT], group,
-                                  {**keys, "comparison": "2022-23 control"}, factors=factors)
-            e_rows += excess_rows(arms["2022-23"], arms[CONTROL], group,
-                                  {**keys, "comparison": "pre-policy pair"}, factors=factors)
-            e_rows += excess_rows(short[CONTROL], short["2025-26"], group, {**keys, "comparison": "2025-26, 240 days"})
-            e_rows += excess_rows(short[CONTROL], short[TREATMENT], group, {**keys, "comparison": "primary, 240 days"})
-            w_rows += event_rows(arms[CONTROL], arms[TREATMENT], group, keys)
-            for (model, unit), t in arms[TREATMENT].groupby(["model", "segment"]):
-                c = arms[CONTROL][(arms[CONTROL].model == model) & (arms[CONTROL].segment == unit)]
-                u_rows.append({**keys, "model": model, "unit": unit, "group": group[unit],
-                               "touch_share_2024": touch.get(int(unit[1:])) if unit[1:].isdigit() else np.nan,
-                               "excess": metrics(t.y, t.yhat)["WAPE"] - metrics(c.y, c.yhat)["WAPE"]})
-            if rule == PRIMARY_RULE and h == PRIMARY_H:
-                for name in PRIMARY_MODELS:
-                    point, draws = excess(*(daily_array(arms[a][arms[a].model == name], group)
-                                            for a in (CONTROL, TREATMENT)))
-                    for j, e in enumerate(ESTIMANDS[:2]):
-                        primary[f"{e} {name}"] = point[j], widen(point[j], draws[:, j], factors[h, name, e])
-                pd.concat([p.assign(arm=a) for a, p in arms.items()]).to_parquet(
-                    TABLES / "g4_primary_predictions.parquet", index=False)
-            if rule == PRIMARY_RULE:
-                for first in pd.date_range("2023-01-08", PRE_POLICY_END - (DAYS - 1) * DAY, freq="28D"):
-                    p = predict_arm(fr, wide, first, h, zoo(h, hp))
-                    for name, q in p.groupby("model", sort=False):
-                        v = contrasts(arm_wape(daily_array(q, group), np.ones((1, DAYS))))[0]
-                        pseudo.append({"h": h, "first_target": first.date(), "model": name, "WAPE": v[0],
-                                       "inside - outside": v[1], "adjacent - outside": v[2]})
-                arms_v2 = [predict_arm(fr, wide, ARMS[a], h, zoo(h, hp, HOLIDAY_V2)) for a in (CONTROL, TREATMENT)]
-                s_rows += excess_rows(*arms_v2, group, {**keys, "check": "holiday-v2 features"}, factors=factors)
-                w2, g2 = load_panel(rule, "zone", groups="mta")
-                f2 = frames(w2, h)
-                s_rows += excess_rows(*(predict_arm(f2, w2, ARMS[a], h, zoo(h, hp)) for a in (CONTROL, TREATMENT)),
-                                      g2, {**keys, "check": "official MTA zone list"}, factors=factors)
-            print(rule, h, "done", flush=True)
-    for name, rows in {"g4_metrics": m_rows, "g4_excess": e_rows, "g4_event_windows": w_rows,
-                       "g4_unit_excess": u_rows, "g4_sensitivity": s_rows, "g4_pseudo_cutoffs": pseudo}.items():
-        pd.DataFrame(rows).to_csv(TABLES / f"{name}.csv", index=False)
-    table = holm(primary)
-    table.to_csv(TABLES / "g4_primary.csv", index=False)
-    print(table.round(4).to_string())
+            for model in models:
+                for comparison, (a, b) in COMPARISONS.items():
+                    identity = {"comparison": comparison, "rule": rule, "h": h, "model": model,
+                                "control_year": a, "treatment_year": b}
+                    point, bounds, draws = contrast(components[rule, h, model, a], components[rule, h, model, b],
+                                                    BLOCK, N_BOOT, seed_for(seed, *identity.values(), "all", BLOCK))
+                    for metric, est in WAPE_METRICS.items():
+                        j = METRICS.index(metric)
+                        f = factors[h, model, est]
+                        wide = widen(point[j], draws[:, j], f)
+                        lo, hi = interval(wide)
+                        rows.append({**identity, "metric": metric, "estimate": point[j],
+                                     "lo_plain": bounds[0, j], "hi_plain": bounds[1, j], "factor": f,
+                                     "lo_calibrated": lo, "hi_calibrated": hi,
+                                     "decision_plain": decision(bounds[0, j], bounds[1, j]),
+                                     "decision_calibrated": decision(lo, hi)})
+                        if comparison == "main" and rule == PRIMARY_RULE and h == PRIMARY_H and model in RUN_PRIMARY:
+                            primary[model, metric] = point[j], wide
+    order = [(m, metric) for m in RUN_PRIMARY for metric in WAPE_METRICS]
+    adjusted = holm_intervals(np.column_stack([primary[k][1] for k in order]))
+    table = pd.DataFrame([{"model": m, "metric": metric, "estimate": primary[m, metric][0],
+                           **{k: v[i] for k, v in adjusted.items()},
+                           "decision": decision(adjusted["adjusted_lo"][i], adjusted["adjusted_hi"][i],
+                                                adjusted["lo_open"][i], adjusted["hi_open"][i])}
+                          for i, (m, metric) in enumerate(order)])
+    return pd.DataFrame(rows), table
+
+
+def interpretation(contrasts, pseudo):
+    """H1 and H2 next to the yearly transitions without a toll, from the saved tables (h = 1, 28-day blocks)."""
+    keep = lambda t: t[(t.h == PRIMARY_H) & (t.block_days == BLOCK) & (t.window == "all")
+                       & t.metric.isin(list(WAPE_METRICS)) & t.model.isin(RUN_PRIMARY)]
+    c = keep(contrasts)
+    p = keep(pseudo).assign(comparison=lambda t: "pseudo " + t.cutoff.astype(str))
+    both = pd.concat([c, p], ignore_index=True)
+    names = {"main": "2024 to 2025 (H)", "historical_sensitivity": "2023 to 2024", "pseudo 2023-12-24": "pseudo 2023-12-24",
+             "pseudo 2023-12-31": "pseudo 2023-12-31", "post_policy_descriptive": "2025 to 2026, 240 days"}
+    both = both[both.comparison.isin(names)].assign(comparison=lambda t: t.comparison.map(names))
+    out = both.pivot_table(index=["metric", "model", "rule"], columns="comparison", values="estimate")
+    out = out.reindex(columns=list(names.values()))
+    return out.reindex(RULES, level="rule").reset_index()
+
+
+def apply():
+    from g4_complete import load_components
+    from g4_transitions import load_selection
+    components = load_components(load_selection())
+    factors = load_factors()
+    # Check first that the draws are g4_complete's: with factor 1 everything must match the saved tables.
+    plain_rows, plain_primary = recalibrate(components, {k: 1.0 for k in factors})
+    saved = pd.read_csv(TABLES / "g4_contrasts.csv")
+    saved = saved[(saved.window == "all") & (saved.block_days == BLOCK) & saved.comparison.isin(list(COMPARISONS))]
+    keys = ["comparison", "rule", "h", "model", "metric"]
+    m = plain_rows.merge(saved, on=keys, how="left")
+    if m.lo.isna().any() or not np.allclose(m[["estimate_x", "lo_plain", "hi_plain"]].to_numpy(),
+                                            m[["estimate_y", "lo", "hi"]].to_numpy(), rtol=0, atol=1e-12):
+        raise ValueError("Saved contrasts are not reproduced; do not apply factors to different draws")
+    ran = pd.read_csv(TABLES / "g4_primary_decisions.csv").query("block_days == @BLOCK")
+    ran = ran.set_index(["model", "metric"]).loc[[tuple(k) for k in plain_primary[["model", "metric"]].to_numpy()]]
+    if list(ran.decision) != list(plain_primary.decision):
+        raise ValueError("Saved primary decisions are not reproduced")
+    rows, primary = recalibrate(components, factors)
+    rows.to_csv(TABLES / "g4_calibrated_contrasts.csv", index=False)
+    primary.assign(decision_as_run=list(ran.decision)).to_csv(TABLES / "g4_calibrated_primary.csv", index=False)
+    table = interpretation(pd.read_csv(TABLES / "g4_contrasts.csv"), pd.read_csv(TABLES / "g4_pseudo_cutoffs.csv"))
+    table.to_csv(TABLES / "g4_interpretation.csv", index=False)
+    pd.set_option("display.width", 200)
+    print(primary.assign(decision_as_run=list(ran.decision)).round(4).to_string())
+    print((table.set_index(["metric", "model", "rule"]) * 100).round(2).to_string())
 
 
 if __name__ == "__main__":
-    commands = {"tune": tune, "coverage": coverage, "power": power, "estimate": estimate}
+    commands = {"coverage": coverage, "power": power, "apply": apply}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     commands[sys.argv[1]]()

@@ -1,0 +1,2 @@
+# Gate 4 scripts check SHA-256 hashes of these files, so their bytes must not change on checkout.
+results/tables/*.json text eol=lf

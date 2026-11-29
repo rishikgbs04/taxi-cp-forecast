@@ -1,4 +1,4 @@
-"""Gate 4 design on synthetic data: windows, origins, contrasts, Holm decisions, sign-off guard."""
+"""Gate 4 calibration on synthetic data: windows, origins, contrasts, simulation, and its use on saved results."""
 import sys
 import tempfile
 import unittest
@@ -10,7 +10,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import e1_transitions as A
-import g4_estimate as E
+import g4_calibration as E
+import g4_inference as I
 from models import LGBMModel, WeekdayClimatology
 from panel import repair_outages
 
@@ -75,7 +76,7 @@ class DesignTest(unittest.TestCase):
 
 
 class AgreementTest(unittest.TestCase):
-    """g4_estimate and e1_transitions were written separately; they must describe the same study."""
+    """g4_calibration and e1_transitions were written separately; they must describe the same study."""
 
     def test_windows_agree(self):
         for h in E.HORIZONS:
@@ -202,16 +203,6 @@ class DecisionTest(unittest.TestCase):
         self.assertGreater(out.lo_adj["second"], 0)      # would pass its own 95% interval
         self.assertEqual(out.decision["second"], "cannot tell")
 
-    def test_estimate_refuses_to_run_without_every_signature(self):
-        table = "| Member | Read |\n|---|---|\n| Rishik | 2026-11-25 |\n| Nitin | |\n| Akarsh | yes |\n"
-        self.assertEqual(E.unsigned(table), ["Nitin", "Akarsh"])
-        self.assertEqual(E.unsigned(table.replace("| Nitin | |", "| Nitin | 2026-11-25 |").replace("yes", "2026-11-25")), [])
-        with patch.object(E, "unsigned", return_value=["Akarsh"]), patch.object(E, "load_panel") as load:
-            with self.assertRaises(SystemExit):
-                E.estimate()
-            load.assert_not_called()
-
-
 class SimulationTest(unittest.TestCase):
     def process(self, rho=0.5, models=("Weekday mean", "LightGBM"), seed=13, n=364):
         rng = np.random.default_rng(seed)
@@ -291,27 +282,77 @@ class SimulationTest(unittest.TestCase):
         self.assertTrue(np.isfinite(proc["coef"]).all())
 
 
-class EstimateTest(unittest.TestCase):
-    def test_estimate_runs_end_to_end_on_synthetic_demand(self):
-        rng, idx = np.random.default_rng(10), pd.date_range("2021-10-01", "2026-08-31")
-        wide = pd.DataFrame(rng.poisson(300, (len(idx), 4)).astype(float), index=idx, columns=list(GROUP))
-        small = lambda h, hp, extra=(): [(WeekdayClimatology(), "calendar"),
-                                         (LGBMModel(n_estimators=5, extra=extra), "lags")]
-        factors = {(1, m, e): 1.5 for m in ("Weekday mean", "LightGBM") for e in E.ESTIMANDS}
-        with tempfile.TemporaryDirectory() as t, patch.object(E, "TABLES", Path(t)),                 patch.object(E, "require_signoff"), patch.object(E, "load_tuned", return_value={}),                 patch.object(E, "load_factors", return_value=factors), patch.object(E, "zoo", small),                 patch.object(E, "HORIZONS", [1]), patch.object(E, "RULES", ["inclusive"]),                 patch.object(E, "load_panel", side_effect=lambda *a, **k: (wide, GROUP)):
-            E.estimate()
-            files = {p.stem: pd.read_csv(p) for p in Path(t).glob("*.csv")}
-        self.assertEqual(set(files), {"g4_metrics", "g4_excess", "g4_event_windows", "g4_unit_excess",
-                                      "g4_sensitivity", "g4_pseudo_cutoffs", "g4_primary"})
-        self.assertEqual(list(files["g4_primary"].cell), ["H1 LightGBM", "H2 LightGBM"])
-        main = files["g4_excess"].query("comparison == 'primary' and block == 28 and estimand == 'H1'").set_index("model")
-        prim = files["g4_primary"].set_index("cell")
-        for m in E.PRIMARY_MODELS:
-            self.assertAlmostEqual(main.lo95[m], prim.lo95[f"H1 {m}"])
-        self.assertTrue(files["g4_unit_excess"].touch_share_2024.between(0, 1).all())
-        ev = files["g4_event_windows"]
-        self.assertTrue(ev[ev.window.isin(["1-7", "8-28"])].lo95.isna().all())
-        self.assertTrue(ev[ev.window == "29-90"].lo95.notna().all())
+class ApplyTest(unittest.TestCase):
+    def components(self, seed=15):
+        rng, out = np.random.default_rng(seed), {}
+        models = ["Seasonal naive", "Weekday mean", "LightGBM"]
+        for rule in ("inclusive", "nonflex"):
+            for h in E.HORIZONS:
+                for i, model in enumerate(models):
+                    for year in (2023, 2024, 2025):
+                        y = rng.uniform(800, 1200, (364, 4))
+                        err = y * rng.normal(0.01 * (1 + i) + 0.01 * (year == 2025), 0.08, (364, 4))   # signed: bias differs from WAPE
+                        out[rule, h, model, year] = np.stack([y, np.abs(err), err], axis=2).reshape(364, 12)
+        return out
+
+    def test_factor_one_reproduces_g4_complete_and_factor_two_doubles_the_spread(self):
+        import g4_complete as C
+        comp = self.components()
+        ones = {(h, m, e): 1.0 for h in E.HORIZONS for m in ("Seasonal naive", "Weekday mean", "LightGBM") for e in ("H1", "H2")}
+        rows, primary = E.recalibrate(comp, ones)
+        identity = {"comparison": "main", "rule": "inclusive", "h": 1, "model": "LightGBM",
+                    "control_year": 2024, "treatment_year": 2025}
+        saved, _ = C.infer_pair(comp["inclusive", 1, "LightGBM", 2024], comp["inclusive", 1, "LightGBM", 2025],
+                                identity, events=False)
+        saved = pd.DataFrame(saved).query("block_days == 28").set_index("metric")
+        mine = rows.query("comparison == 'main' and rule == 'inclusive' and h == 1 and model == 'LightGBM'").set_index("metric")
+        for metric in ("H1_WAPE", "H2_WAPE"):
+            self.assertAlmostEqual(mine.lo_calibrated[metric], saved.lo[metric], places=12)
+            self.assertAlmostEqual(mine.hi_plain[metric], saved.hi[metric], places=12)
+        self.assertEqual(len(primary), 4)
+        twice, _ = E.recalibrate(comp, {k: 2.0 for k in ones})
+        width = lambda t, a, b: (t[b] - t[a]).to_numpy()
+        np.testing.assert_allclose(width(twice, "lo_calibrated", "hi_calibrated"),
+                                   2 * width(rows, "lo_calibrated", "hi_calibrated"), rtol=1e-9)
+        np.testing.assert_allclose(twice.estimate, rows.estimate)
+
+    def test_each_estimand_uses_its_own_factor_and_column(self):
+        comp = self.components(17)
+        models = ("Seasonal naive", "Weekday mean", "LightGBM")
+        factors = {(h, m, e): (1.0 if e == "H1" else 4.0) for h in E.HORIZONS for m in models for e in ("H1", "H2")}
+        rows, _ = E.recalibrate(comp, factors)
+        r = rows.query("comparison == 'main' and rule == 'inclusive' and h == 1 and model == 'LightGBM'").set_index("metric")
+        self.assertEqual(r.factor["H1_WAPE"], 1.0)
+        self.assertEqual(r.factor["H2_WAPE"], 4.0)
+        plain = lambda m: r.hi_plain[m] - r.lo_plain[m]
+        self.assertAlmostEqual(r.hi_calibrated["H1_WAPE"] - r.lo_calibrated["H1_WAPE"], plain("H1_WAPE"))
+        self.assertAlmostEqual(r.hi_calibrated["H2_WAPE"] - r.lo_calibrated["H2_WAPE"], 4 * plain("H2_WAPE"))
+        wape = lambda x, g: x[:, 3 * g + 1].sum() / x[:, 3 * g].sum()   # groups: all, inside, adjacent, outside
+        c, t = comp["inclusive", 1, "LightGBM", 2024], comp["inclusive", 1, "LightGBM", 2025]
+        self.assertAlmostEqual(r.estimate["H1_WAPE"], wape(t, 0) - wape(c, 0))
+        self.assertAlmostEqual(r.estimate["H2_WAPE"], (wape(t, 1) - wape(c, 1)) - (wape(t, 3) - wape(c, 3)))
+
+    def test_wider_intervals_never_create_a_supported_cell(self):
+        comp = self.components(16)
+        keys = {(h, m, e) for h in E.HORIZONS for m in ("Seasonal naive", "Weekday mean", "LightGBM") for e in ("H1", "H2")}
+        narrow, wide = (E.recalibrate(comp, {k: f for k in keys})[0] for f in (1.0, 3.0))
+        yes = lambda d: d.str.startswith("supported")
+        grew = ~yes(narrow.decision_plain) & yes(wide.decision_calibrated)
+        self.assertTrue(yes(narrow.decision_plain).any())
+        self.assertFalse(grew.any())
+
+    def test_interpretation_places_h1_next_to_years_without_a_toll(self):
+        base = {"h": 1, "block_days": 28, "window": "all", "rule": "inclusive", "model": "LightGBM"}
+        con = pd.DataFrame([{**base, "comparison": c, "metric": "H1_WAPE", "estimate": v}
+                            for c, v in (("main", 0.011), ("historical_sensitivity", 0.010),
+                                         ("post_policy_descriptive", -0.01), ("matched_2024_2025", 9.0))])
+        pseudo = pd.DataFrame([{**base, "cutoff": "2023-12-24", "metric": "H1_WAPE", "estimate": 0.012}])
+        out = E.interpretation(con, pseudo).set_index(["metric", "model", "rule"])
+        row = out.loc[("H1_WAPE", "LightGBM", "inclusive")]
+        self.assertEqual(row["2024 to 2025 (H)"], 0.011)
+        self.assertEqual(row["2023 to 2024"], 0.010)
+        self.assertEqual(row["pseudo 2023-12-24"], 0.012)
+        self.assertNotIn(9.0, row.to_numpy())
 
 
 if __name__ == "__main__":
