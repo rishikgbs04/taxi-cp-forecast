@@ -129,6 +129,8 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
   compared with the years without a toll (`g4_interpretation.md`). Primary cells and the decisions of record unchanged.
   Status line rewritten to say the run used an unsigned draft.
 - 2026-11-29: Flex Fare confirmed as `payment_type` 0 in the TLC yellow-taxi data dictionary of March 18, 2025.
+- 2026-11-29: September 2026 prediction, test and code committed and pushed (`4ecde87`) before the month was read;
+  scored once the same day. Result consistent with the recording explanation (`g8_september_results.md`).
 - 2026-11-29: Gate 5 (level vs pattern split) designed after the Gate 4 results were seen; code and tests committed
   (`253dbc1`) before it was run. Result: `g5_error_causes.md`.
 - 2026-11-29: Gate 6 (adaptation and drift) designed after the Gate 4 results were seen; design and tests committed

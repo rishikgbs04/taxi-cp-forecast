@@ -55,6 +55,8 @@ The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transiti
 | `src/g6_adaptation.py`, `src/g6_drift.py`, `tests/test_g6.py` | Gate 6: adaptation strategies (E3, H3) and drift detectors (E4, H4) |
 | `src/g5_error_causes.py`, `tests/test_g5.py` | Gate 5: level vs pattern split of the Gate 4 forecast errors |
 | `docs/g5_error_causes.md` | Gate 5 result |
+| `src/g8_september.py`, `tests/test_g8.py` | Gate 8: one-time September 2026 check, fixed in advance in `docs/g8_september_plan.md` |
+| `docs/g8_september_plan.md`, `docs/g8_september_results.md` | September 2026 prediction (fixed in advance) and result |
 | `docs/g6_results.md` | Gate 6 design, results and limits |
 | `docs/g4_interpretation.md` | Calibrated primary cells; H1 and H2 next to years without a toll |
 | `docs/protocol.md` | E1/E2 evaluation protocol; Gate 4 ran from this draft without team sign-off |

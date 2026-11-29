@@ -85,7 +85,7 @@ do not describe Gate 4 as having passed calibration.
 1. **Gate 4 results are fixed.** They were run on 2026-11-24 from an unsigned draft (see the protocol status). Do not
    rerun Gate 4 with other settings, rules, models or blocks to get different decisions. Any new analysis of 2025 data
    is post-hoc: label it so, and log it in the protocol with the date. Never fill in the sign-off table for anyone.
-2. **The September 2026 holdout.** Do not download, open or score it before Gate 8, and score it only once then.
+2. **The September 2026 holdout has been scored once (Gate 8).** Do not score it again or tune anything on it.
    Use `--end 2026-08` in every command that writes to `data/raw`: a September file there would silently enter the panel.
 3. **Anything in the protocol**: count rules, windows, units, primary cells, margin, tuning grid. Changes need team
    agreement and a dated line in the protocol log. Never change them because a result looks weak.
@@ -150,7 +150,7 @@ and the PR lists what was not verified.
 | 5 | Done: level vs pattern split by rule and exposure; see `docs/g5_error_causes.md` | `src/g5_error_causes.py` |
 | 6 | Done: E3 adaptation and E4 drift; see `docs/g6_results.md` | `src/g6_adaptation.py`, `src/g6_drift.py` |
 | 7 | XGBoost; one small TCN; hourly 1/6/24 h (fallback: 3-hour bins); green, then HVFHV; lagged NOAA weather; ablations; Diebold-Mariano; zone error maps | per item |
-| 8 | Score September 2026 once; "changes from the proposal" table; final report (due Dec 1, 2026) | report |
+| 8 | Done: September 2026 scored once (`docs/g8_september_results.md`); the script refuses to run again. Remaining: "changes from the proposal" table; final report (due Dec 1, 2026) | report |
 
 ### Gate 4, in order
 1. **Coverage simulation** on pre-policy data with no shift: 95% intervals should cover near 95%. Report the actual rate.
