@@ -46,7 +46,9 @@ pseudo-cutoffs.
 | Weekday mean, inclusive | +5.15 | +1.91 | +2.09 | +1.95 | -4.96 |
 | Weekday mean, nonflex | -0.16 | -0.99 | -0.76 | -0.92 | +4.59 |
 
-- **LightGBM:** error grows by about 1 pp every year, and 2025 matches that. H1 measures 2025 against 2024, so it is
+- **LightGBM:** error grows by about 1 pp every year, and 2025 matches that in size. Gate 5
+  ([`g5_error_causes.md`](g5_error_causes.md)) shows it differs in kind: in 2025 it is mostly a level error (forecasts
+  too low), outside the toll zone, and absent without Flex Fare. H1 measures 2025 against 2024, so it is
   near the ordinary yearly change, not near zero by chance.
 - **Weekday mean:** a frozen level model degrades more in 2025 (+5.2 against about +2 in other years). Its intervals
   are too wide to call this, and the extra loss disappears without Flex Fare trips.
