@@ -40,4 +40,5 @@ Fare), this points to growth in recorded Flex Fare trips outside the zone, not t
 ## Limits
 - One transition each; descriptive, no intervals.
 - Month boundaries are arbitrary; the unit-year split in the tables gives the same direction.
-- Depends on `payment_type = 0` meaning Flex Fare, still unconfirmed in the TLC dictionary.
+- The TLC yellow-taxi data dictionary dated March 18, 2025 lists `payment_type` 0 = Flex Fare trip (checked
+  2026-11-29). It does not say what code 0 meant in earlier years' records.

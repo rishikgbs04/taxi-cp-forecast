@@ -197,7 +197,7 @@ yhat = model.predict(test, wide)
 - Decide how the report presents Gate 4: decisions of record as run, calibrated intervals beside them, and the
   comparison with years without a toll. Say that the protocol was not signed before the run.
 - `g4_transition_predictions.parquet` is 64 MB, above GitHub's 50 MB warning size. Consider Git LFS or regenerating it.
-- Open the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
-  and confirm that `payment_type = 0` is Flex Fare. This was taken from a search result only.
+- Done 2026-11-29: the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
+  of March 18, 2025 lists `payment_type` 0 = Flex Fare trip. It does not say what code 0 meant in earlier records.
 - Nobody knows why some Flex Fare rows have negative fares. Use the rules to bound it; do not invent a reason.
 - Before using HVFHV, repeat the Flex Fare overlap check on at least six separate weeks. So far it covers about 1.5 days.
