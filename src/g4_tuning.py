@@ -91,7 +91,7 @@ def run(output_dir=None):
                "selection": "minimum mean pooled WAPE across horizons and normalization variants; grid-order ties",
                "training": "364 calendar days ending at October 1 minus horizon; outage labels excluded",
                "units": list(wide.columns), "exposure_groups": groups,
-               "source": str(source.relative_to(RESULTS.parent)),
+               "source": source.relative_to(RESULTS.parent).as_posix(),
                "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
                "environment": {"python": platform.python_version(), "numpy": np.__version__,
                                "pandas": pd.__version__}}

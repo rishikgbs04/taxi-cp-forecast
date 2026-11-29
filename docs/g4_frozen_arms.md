@@ -1,5 +1,9 @@
 # Gate 4: real-data frozen yearly arms
 
+> **Read with [`g4_interpretation.md`](g4_interpretation.md).** With zone-panel calibrated intervals, weekday mean H1
+> changes from "supported" to "cannot tell"; LightGBM H1 matches an ordinary year in size; H2 follows Flex Fare
+> recording, not toll exposure. The decisions below are those of record, as run.
+
 This implements Gate 4 step 5: forecasts and within-arm scoring. It uses the
 already saved October 2023 selection without retuning. H1/H2 contrasts,
 bootstrap intervals, Holm adjustment, decisions and pre-policy pseudo-cutoffs
