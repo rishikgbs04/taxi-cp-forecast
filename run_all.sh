@@ -25,3 +25,4 @@ python tests/test_g4_inference.py
 python tests/test_g4_calibration.py
 python tests/test_g6.py
 python tests/test_g5.py
+python tests/test_g8.py
