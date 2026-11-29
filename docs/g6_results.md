@@ -95,4 +95,5 @@ The drift-triggered strategy above uses these Page-Hinkley thresholds. It refitt
   sub-window 7 days) were chosen once, without tuning.
 - Fine-tuning settings (25 trees a week on 4 weeks) were chosen once; other settings could do better.
 - Horizon 28 and the published and corrected rules were not run for adaptation.
-- Flex Fare as `payment_type = 0` is still unconfirmed in the TLC dictionary.
+- The TLC yellow-taxi data dictionary dated March 18, 2025 lists `payment_type` 0 = Flex Fare trip (checked
+  2026-11-29). It does not say what code 0 meant in earlier years' records.

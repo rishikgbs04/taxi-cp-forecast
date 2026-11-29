@@ -80,5 +80,5 @@ forecast errors.
 - One yearly transition per comparison; the pseudo-cutoffs overlap each other and the 2023-to-2024 arm.
 - Calibration factors come from a model of daily errors fitted to one year at a time. A factor learned on one year gave
   85-99% LightGBM coverage on the other.
-- The interpretation of Flex Fare depends on `payment_type = 0` meaning Flex Fare, which still needs checking in the
-  TLC data dictionary.
+- The TLC yellow-taxi data dictionary dated March 18, 2025 lists `payment_type` 0 = Flex Fare trip (checked
+  2026-11-29). It does not say what code 0 meant in earlier years' records.
