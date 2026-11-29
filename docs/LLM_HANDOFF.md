@@ -1,6 +1,6 @@
 # Handoff guide for teammates and their coding assistants
 
-Last updated: 2026-11-29 (Gate 4 has been run; calibration and interpretation added).
+Last updated: 2026-11-29 (Gates 4 and 6 run; calibration and interpretation added).
 
 Read this before changing code. Part 1 says what changed after the Nov 11 checkpoint (commit `52d259f`).
 Part 2 is what an LLM assistant must follow. Part 3 is the remaining work.
@@ -148,8 +148,7 @@ and the PR lists what was not verified.
 |---|---|---|
 | 4 | Done: tuning, frozen arms, contrasts, Holm decisions, pseudo-cutoffs, coverage, calibration, interpretation | `g4_*.py` |
 | 5 | Error causes: level vs pattern (bias removed), by channel, count rule and exposure. Descriptive | `src/error_causes.py` |
-| 6 | E3 adaptation: frozen, weekly full retrain, sliding 4/12/26/52 weeks, policy-aware, drift-triggered, fine-tuning; recovery curve on later unseen weeks | `src/adaptation.py` |
-| 6 | E4 drift: KS, MMD, Page-Hinkley, ADWIN. Thresholds from 2023 only; 2024 false alarms; delay after Jan 5, 2025. Report alarms around Dec 30 - Jan 1 apart, since recording changed then | `src/drift.py` |
+| 6 | Done: E3 adaptation and E4 drift; see `docs/g6_results.md` | `src/g6_adaptation.py`, `src/g6_drift.py` |
 | 7 | XGBoost; one small TCN; hourly 1/6/24 h (fallback: 3-hour bins); green, then HVFHV; lagged NOAA weather; ablations; Diebold-Mariano; zone error maps | per item |
 | 8 | Score September 2026 once; "changes from the proposal" table; final report (due Dec 1, 2026) | report |
 

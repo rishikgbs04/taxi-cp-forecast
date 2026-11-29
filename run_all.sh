@@ -23,3 +23,4 @@ python tests/test_g4_tuning.py
 python tests/test_g4_transitions.py
 python tests/test_g4_inference.py
 python tests/test_g4_calibration.py
+python tests/test_g6.py

@@ -52,6 +52,8 @@ The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transiti
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
 | `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
 | `src/g4_calibration.py`, `tests/test_g4_calibration.py` | Zone-panel interval calibration (coverage, power) and its application to the saved Gate 4 contrasts |
+| `src/g6_adaptation.py`, `src/g6_drift.py`, `tests/test_g6.py` | Gate 6: adaptation strategies (E3, H3) and drift detectors (E4, H4) |
+| `docs/g6_results.md` | Gate 6 design, results and limits |
 | `docs/g4_interpretation.md` | Calibrated primary cells; H1 and H2 next to years without a toll |
 | `docs/protocol.md` | E1/E2 evaluation protocol; Gate 4 ran from this draft without team sign-off |
 | `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
