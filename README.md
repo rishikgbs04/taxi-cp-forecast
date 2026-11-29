@@ -1,182 +1,120 @@
-# Taxi demand forecasting across NYC congestion pricing
+# Toll or Bookkeeping? Stress-Testing Taxi Demand Forecasts Across NYC Congestion Pricing
 
-**Research question.** Can taxi demand models trained before NYC congestion pricing (go-live 5 Jan 2025) still predict demand after it — and what does it take to keep them accurate?
-
+Final project for Machine Learning, NYU Tandon School of Engineering, Fall 2026.
 Team: Rishik Gannavarapu, Nitin Mohan, Akarsh Malik.
+
+**Report:** [`docs/final_report.pdf`](docs/final_report.pdf)
+
+## What this project is about
+
+New York started its congestion toll on January 5, 2025. We asked whether taxi demand models trained before the
+toll lose accuracy after it, whether the loss is concentrated in the zones the toll affects, and which ways of
+updating a model recover it. We compared each model's change in accuracy across go-live with its change across an
+ordinary year, using 207.7 million yellow-taxi records from October 2021 to August 2026.
+
+**What we found.** On the trips as recorded, frozen models did get worse in 2025 and retraining helped more than
+usual, but the extra error showed up *outside* the toll zone. Almost all of it lines up with a change in how
+app-booked Flex Fare trips (TLC `payment_type` 0) were recorded: from go-live until December 2025 many of them had
+negative fares and were dropped by standard cleaning. Without Flex Fare trips, the effects are close to zero. A
+prediction we wrote down before opening September 2026 (data we had kept aside) held.
+
+| Hypothesis | Result |
+|---|---|
+| H1: models degrade more across go-live than in an ordinary year | Same size as an ordinary year for lagged LightGBM (+1.09 vs +1.07 pp); large for calendar-only models; gone without Flex Fare |
+| H2: degradation is concentrated inside the toll zone | Reversed: outside zones got worse (-5.1 pp) |
+| H3: models with recent demand degrade less | Supported; level-normalized lags remove the excess |
+| H4: retraining recovers accuracy | About 1.5 pp more gain than in 2024, but only when Flex Fare trips are counted |
+| Drift detection | First alarms 48-128 days after go-live |
 
 ## Quick start
 
+Python 3.12. The tests need no raw data.
+
 ```bash
-pip install -r requirements.txt
-bash run_all.sh            # experiments + figures + headline numbers + regression tests
+python -m venv .venv
+source .venv/bin/activate              # Windows (Git Bash): source .venv/Scripts/activate
+pip install -r requirements-lock.txt
+for t in tests/test_*.py; do python "$t"; done
+bash run_all.sh                        # checkpoint experiments, figures and all tests
 ```
 
-Outputs land in `results/tables/` (CSV/Parquet) and `results/figures/` (PNG).
-**Final report:** [`docs/final_report.pdf`](docs/final_report.pdf) (source `docs/final_report.md`; rebuild with `python src/report_figures.py` and `python docs/build_report.py`).
-The investigation & iteration checkpoint write-up is in [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md).
+Results go to `results/tables/` (CSV, Parquet, JSON) and `results/figures/` (PNG). They are committed, so you can
+read every number in the report without rerunning anything.
 
-The E0/E1 temporal-protocol correction and its rerun results are documented in
-[`docs/evaluation_protocol.md`](docs/evaluation_protocol.md). E0 training ends at
-October 1 minus the forecast horizon. E1 freezes at the first pre-window origin
-in both legacy and fixed-baseline diagnostics. Run `python src/experiments.py --fixed-e1`
-for independent baseline settings, saved as `e1_fixed_baseline_*` without changing
-legacy tables. `e0_protocol.csv` and `e1_fixed_baseline_protocol.csv` record the
-dates and settings. E0 saves corrected selections as `e0_*_origin_safe`;
-legacy walk-forward settings remain unchanged. January 2026 is a post-policy diagnostic.
-The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transitions.py`.
+## Reproducing the main results
 
-## Layout
+The main experiments need the raw TLC files (about 3.3 GB, 59 monthly files):
 
-| Path | What it does |
+```bash
+python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
+python src/ingest_tlc.py build              # writes data/processed/
+python src/validate_panel.py                # must print PASS
+python src/audit_filters.py                 # cleaning losses by month and payment type
+python src/exposure.py                      # zone groups; needs data/geo/taxi_zones.zip from the TLC site
+```
+
+Then, in order:
+
+| Step | Command | Time |
+|---|---|---|
+| Tuning (October 2023) | `python src/g4_tuning.py` | 1-2 min |
+| Frozen yearly models (E1, E2) | `python src/g4_transitions.py` | about 30 min |
+| Contrasts, intervals, Holm, pseudo-cutoffs | `bash run_gate4.sh` | about 30 min |
+| Interval correction | `python src/g4_calibration.py coverage`, then `power`, then `apply` | about 15 min |
+| Level vs pattern error | `python src/g5_error_causes.py` | under 1 min |
+| Drift detectors (E4) | `python src/g6_drift.py` | under 1 min |
+| Adaptation strategies (E3) | `python src/g6_adaptation.py run inclusive 1` (also `inclusive 7`, `nonflex 1`, `nonflex 7`), then `python src/g6_adaptation.py summarize` | about 20 min per run |
+| Report figures and PDF | `python src/report_figures.py`, then `python docs/build_report.py` | under 1 min |
+
+The tuning, yearly-model and `run_gate4.sh` steps refuse to overwrite their saved outputs; move the old files first
+if you want to rerun them.
+The September 2026 check (`src/g8_september.py`) was run once and will not run again.
+`docs/build_report.py` needs `pip install markdown==3.7` and Microsoft Edge or Google Chrome.
+
+## Repository layout
+
+The `g4`/`g5`/`g6`/`g8` prefixes are the stages of our project plan: g4 is the yearly comparison (E1, E2), g5 the
+error analysis, g6 adaptation and drift (E3, E4), and g8 the September 2026 holdout check.
+
+| Path | Contents |
 |---|---|
-| `src/data.py` | Loads daily trips per segment (inside CBD / crossing / outside), defines the policy date and cutoff splits |
-| `src/features.py` | Calendar + holiday features; direct h-step lag features; optional level-normalization |
-| `src/models.py` | Seasonal naive, weekday mean, Ridge, LightGBM (+ level-normalized and post-policy-flag variants) |
-| `src/evaluate.py` | WAPE, bias, MAE, RMSE; moving-block bootstrap CIs (paired when comparing models on one window) |
-| `src/experiments.py` | E0 tuning, E1 real vs. placebo cutoffs, E2 walk-forward (frozen vs. retrain), E3 segment breakdowns |
-| `src/ablations.py` | E4 leave-one-feature-group-out ablation on the monthly-retrain walk-forward |
-| `src/error_analysis.py` | E5 worst days, error by day type (anomaly / holiday / lag-contaminated / ordinary), weekday, residual ACF |
-| `src/iterate.py` | E6 fixes from the error analysis (anomaly-robust lags, long-weekend features) and training-window length |
-| `src/figures.py`, `src/report_numbers.py` | Figures and headline numbers used in the checkpoint report |
-| `src/ingest_tlc.py` | Scale-up: raw TLC Parquet → `daily_segment.parquet` (drop-in) and `zone_hour.parquet` |
-| `src/event_time.py`, `src/origin_sensitivity.py` | E2b event-time windows; effect of the frozen-cutoff correction |
-| `src/normalization_ablation.py`, `src/anomaly_iteration.py` | E4b lags x normalization; E5b/E6c reference diagnostics and anomaly flags |
-| `src/validate_panel.py`, `src/audit_filters.py` | Raw panel vs published aggregates; which cleaning filter drops which rows |
-| `src/panel.py`, `src/exposure.py` | Segment, group and zone panels under four count rules; zone exposure groups |
-| `src/coverage_simulation.py` | Gate 4 preliminary no-shift bootstrap coverage simulation on pre-policy legacy forecasts |
-| `src/e1_transitions.py`, `tests/test_transitions.py` | Gate 4 transition schedules, origin-safe arm fitting and synthetic shift checks |
-| `src/g4_tuning.py`, `tests/test_g4_tuning.py` | October 2023 zone-panel tuning with origin-safe training and one shared selection for both arms |
-| `src/g4_transitions.py`, `tests/test_g4_transitions.py` | Real-data frozen yearly arms for four rules, with pooled/exposure/event metrics and matched descriptive spans |
-| `src/g4_inference.py`, `src/g4_complete.py` | H1/H2 contrasts, block-bootstrap intervals, primary Holm bounds, zone coverage and pre-policy pseudo-cutoffs |
-| `src/g4_report.py`, `run_gate4.sh` | Reproduce Gate 4 completion tables, findings and scientific figures from saved yearly forecasts |
-| `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
-| `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
-| `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
-| `src/g4_calibration.py`, `tests/test_g4_calibration.py` | Zone-panel interval calibration (coverage, power) and its application to the saved Gate 4 contrasts |
-| `src/g6_adaptation.py`, `src/g6_drift.py`, `tests/test_g6.py` | Gate 6: adaptation strategies (E3, H4) and drift detectors (E4) |
-| `src/g5_error_causes.py`, `tests/test_g5.py` | Gate 5: level vs pattern split of the Gate 4 forecast errors |
-| `docs/g5_error_causes.md` | Gate 5 result |
-| `src/g8_september.py`, `tests/test_g8.py` | Gate 8: one-time September 2026 check, fixed in advance in `docs/g8_september_plan.md` |
-| `docs/g8_september_plan.md`, `docs/g8_september_results.md` | September 2026 prediction (fixed in advance) and result |
-| `docs/g6_results.md` | Gate 6 design, results and limits |
-| `docs/g4_interpretation.md` | Calibrated primary cells; H1 and H2 next to years without a toll |
-| `docs/protocol.md` | E1/E2 evaluation protocol; Gate 4 ran from this draft without team sign-off |
-| `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
-| `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
+| `src/ingest_tlc.py`, `src/validate_panel.py`, `src/audit_filters.py` | Raw TLC files to daily counts under four count rules; validation against published totals; cleaning audit |
+| `src/panel.py`, `src/exposure.py` | Daily zone panels (60 units), handling of missing days, inside / adjacent / outside zone groups |
+| `src/features.py`, `src/models.py`, `src/evaluate.py` | Features, the model ladder (seasonal naive to LightGBM), metrics and block bootstrap |
+| `src/g4_tuning.py`, `src/e1_transitions.py`, `src/g4_transitions.py` | Tuning, yearly windows and the frozen yearly models |
+| `src/g4_inference.py`, `src/g4_complete.py`, `src/g4_report.py`, `run_gate4.sh` | H1/H2 contrasts, intervals, Holm decisions, coverage checks, pseudo-cutoffs |
+| `src/g4_calibration.py`, `src/coverage_simulation.py` | Coverage simulations and the corrected intervals |
+| `src/g5_error_causes.py` | Level vs pattern split of the forecast errors |
+| `src/g6_adaptation.py`, `src/g6_drift.py` | Adaptation strategies and drift detectors |
+| `src/g8_september.py` | One-time September 2026 check |
+| `src/report_figures.py`, `docs/build_report.py` | Report figures and PDF |
+| `src/experiments.py`, `src/ablations.py`, `src/error_analysis.py`, `src/iterate.py`, `src/event_time.py`, `src/normalization_ablation.py`, `src/anomaly_iteration.py`, `src/origin_sensitivity.py`, `src/figures.py`, `src/report_numbers.py`, `src/data.py` | Checkpoint experiments on three city-wide segments (MVP and investigation checkpoints), run by `run_all.sh` |
+| `tests/` | Unit and integration tests, including checks that no model sees data after its forecast date |
+| `results/tables/`, `results/figures/` | All saved results |
+| `data/external/`, `data/geo/` | Small committed inputs (published aggregates, zone list, MTA boundary). `data/raw`, `data/processed` and `data/holdout` are not committed |
 
-Gate 4's preliminary coverage diagnostic is reproducible without raw downloads:
+## Documentation
 
-```bash
-python src/coverage_simulation.py --simulations 500 --resamples 2000 --seed 20261124
-python tests/test_coverage_simulation.py
-```
+| File | Contents |
+|---|---|
+| [`docs/final_report.pdf`](docs/final_report.pdf) | Final report (source: `docs/final_report.md`) |
+| [`docs/protocol.md`](docs/protocol.md) | Evaluation plan, decision rules and a dated log of every change |
+| [`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md), [`docs/g4_interpretation.md`](docs/g4_interpretation.md) | Yearly comparison: method, outputs, and how to read H1 and H2 |
+| [`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md), [`docs/g4_transition_validation.md`](docs/g4_transition_validation.md) | Early coverage check and synthetic tests of the yearly windows |
+| [`docs/g5_error_causes.md`](docs/g5_error_causes.md) | Level vs pattern error |
+| [`docs/g6_results.md`](docs/g6_results.md) | Adaptation and drift detection |
+| [`docs/g8_september_plan.md`](docs/g8_september_plan.md), [`docs/g8_september_results.md`](docs/g8_september_results.md) | September 2026 prediction (written first) and result |
+| [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md) | November checkpoint and the fixes to its evaluation |
+| [`docs/LLM_HANDOFF.md`](docs/LLM_HANDOFF.md) | Handoff notes for contributors: what changed, working rules, remaining work |
 
-Results are saved as `results/tables/g4_bootstrap_coverage*`. See
-[`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md) for the measured
-undercoverage and the distinction between this three-segment simulation and
-the pending zone-panel coverage evaluation. Akarsh's sign-off override is
-recorded in `docs/protocol.md`.
+## Data and licences
 
-Gate 4's transition-window and synthetic-shift checks also run without raw data:
-
-```bash
-python src/e1_transitions.py --synthetic-check
-python tests/test_transitions.py
-```
-
-These write the synthetic `results/tables/g4_transition_*` diagnostics. This
-CLI only runs toy data; real fitting uses the separate command below. See
-[`docs/g4_transition_validation.md`](docs/g4_transition_validation.md).
-
-Gate 4 tuning uses the inclusive zone panel and the protocol grid:
-
-```bash
-python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
-python src/ingest_tlc.py build
-python src/g4_tuning.py
-python tests/test_g4_tuning.py
-```
-
-Tuning validates only on October 1-31, 2023. Each horizon trains on 364 calendar
-days ending at October 1 minus h, excluding outage labels. Zone features use
-log1p. Each candidate's pooled WAPE is averaged equally over horizons 1/7/28
-and the plain/normalized variants, selecting one Ridge alpha and one LightGBM
-leaves/trees pair for all later arms. Exact ties follow grid order. The 72
-candidate scores, six fit/split records and selection metadata are saved to
-`g4_tuning.csv`, `g4_tuning_protocol.csv` and `g4_selected_hparams.json` under
-`results/tables/`. Existing tuning outputs cause the command to stop so the
-saved selection is reused. Legacy experiment outputs are preserved.
-
-The real-data tuning run is complete. All 52 tests pass, including five new
-tuning tests; raw-panel validation reports PASS. Verification used local Python
-3.13.12 rather than the locked Python 3.12 environment. The full legacy
-experiment pipeline was not rerun.
-
-Fit the real yearly arms using the saved tuning selection:
-
-```bash
-python src/g4_transitions.py
-python tests/test_g4_transitions.py
-```
-
-This fits all seven models for four count rules, three horizons and the
-2023/2024/2025/2026 arms, saving zone forecasts, pooled/exposure-group metrics,
-event-window metrics and fit provenance. The 2026 descriptive evaluation ends
-August 31; matched 240-day summaries for earlier years reuse the same fits.
-The runner preserves existing outputs and checks that the data, units and
-exposure mapping agree with the saved tuning source. See
-[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md).
-The full real-data fitting run and saved-output audit passed. All 59 tests
-pass, including seven new real-transition tests.
-
-Complete Gate 4 inference and diagnostics from those saved forecasts:
-
-```bash
-bash run_gate4.sh
-python -m unittest discover -s tests -v
-```
-
-The command produces annual and matched descriptive H1/H2 and bias contrasts,
-2,000-draw independent-arm intervals with 28-day and 7-day blocks, four-cell
-Holm inference, pre-policy zone-panel coverage simulations, and matched annual
-pseudo-cutoffs. Windows under 28 days have no intervals. See
-`results/tables/g4_findings.txt`, `g4_primary_decisions.csv`, and the
-`g4_primary_and_pseudo.png` / `g4_zone_coverage.png` figures. Full methods,
-output schemas and qualifications are in
-[`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md#gate-4-completion-inference-and-diagnostics).
-The calibration reports measured coverage rather than assuming nominal 95%;
-primary decisions remain nominal and must be interpreted with those limits.
-Existing completion outputs are preserved. If only figure rendering needs
-retrying, run `python src/g4_report.py` after preserving any partial report files.
-
-Akarsh overrode the sign-off prerequisite on November 24, 2026; Rishik and Nitin had
-not signed. Coverage limitations still need reporting, and September 2026 remains
-reserved for Gate 8.
-
-Zone-panel calibration and interpretation (no refitting; reads the saved forecasts):
-
-```bash
-python src/g4_calibration.py coverage   # about 12 min; factors already committed
-python src/g4_calibration.py power      # about 3 min
-python src/g4_calibration.py apply      # under 1 min; checks it reproduces g4_contrasts.csv first
-```
-
-See [`docs/g4_interpretation.md`](docs/g4_interpretation.md): with calibrated intervals weekday mean H1 becomes
-"cannot tell"; LightGBM H1 matches an ordinary year; H2 is a Flex Fare effect, not toll exposure.
-
-## Data
-
-`data/external/daily.parquet`, `zone_monthly.parquet` and `zones.parquet` are small aggregates of the
-[NYC TLC yellow-taxi trip records](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
-(Jan 2024 – Aug 2026, 110.4M trips after cleaning), taken from the MIT-licensed repository
-[SpecialSon2244/nyc-congestion-pricing-taxi-dashboard](https://github.com/SpecialSon2244/nyc-congestion-pricing-taxi-dashboard)
-(licence in `data/external/SOURCE_LICENSE.txt`). The CBD zone set (38 taxi zones) is defined there from
-which zones' trips pay the CBD fee. To rebuild from raw files and extend history back to 2022:
-
-```bash
-python src/ingest_tlc.py download --service yellow --start 2021-10 --end 2026-08
-python src/ingest_tlc.py build
-python src/validate_panel.py      # must print PASS
-python src/audit_filters.py
-python src/exposure.py            # needs data/geo/taxi_zones.zip from the TLC site
-```
+- Trip records: [NYC TLC trip record data](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page). Field
+  definitions follow the TLC yellow-taxi data dictionary of March 18, 2025.
+- Congestion zone boundary and zone list: MTA datasets on [data.ny.gov](https://data.ny.gov) (`srxy-5nxn`,
+  `yfdc-w5jh`), saved in `data/geo/`.
+- `data/external/daily.parquet`, `zone_monthly.parquet` and `zones.parquet` are small published aggregates from the
+  MIT-licensed repository
+  [SpecialSon2244/nyc-congestion-pricing-taxi-dashboard](https://github.com/SpecialSon2244/nyc-congestion-pricing-taxi-dashboard)
+  (licence in `data/external/SOURCE_LICENSE.txt`). Our raw rebuild reproduces them to within 14 trips out of 110.4
+  million.
