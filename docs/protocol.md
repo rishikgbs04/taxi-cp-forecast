@@ -31,8 +31,8 @@ Four count rules, applied identically in every month (`ingest_tlc.RULES`):
 difference is the finding.
 
 Known data problems:
-- Flex Fare (payment_type 0; TLC dictionary as quoted by a web search. nyc.gov refused an automated download,
-  so a team member should confirm it) grew from about 2% of published-rule trips in 2023 to about 20% in 2025.
+- Flex Fare (payment_type 0; the TLC yellow-taxi data dictionary dated March 18, 2025 lists 0 = Flex Fare trip,
+  checked by Nitin on 2026-11-29; it does not say what code 0 meant in earlier records) grew from about 2% of published-rule trips in 2023 to about 20% in 2025.
 - Negative-fare Flex Fare rows: 16-19% of Flex Fare rows per quarter in 2025, about 3% in 2024, none in 2026.
   Cause unknown. The rise starts around December 30, 2024, so it overlaps go-live.
 - Flex Fare rows with distance below 0.1 mi: 29-36% in 2023 Q3-Q4, about 2-14% per quarter in 2024, about 10% from 2025.
@@ -128,6 +128,7 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 - 2026-11-29, after the results were seen: calibration applied to the saved results as a sensitivity check; H1 and H2
   compared with the years without a toll (`g4_interpretation.md`). Primary cells and the decisions of record unchanged.
   Status line rewritten to say the run used an unsigned draft.
+- 2026-11-29: Flex Fare confirmed as `payment_type` 0 in the TLC yellow-taxi data dictionary of March 18, 2025.
 - 2026-11-29: September 2026 prediction, test and code committed and pushed (`4ecde87`) before the month was read;
   scored once the same day. Result consistent with the recording explanation (`g8_september_results.md`).
 - 2026-11-29: Gate 5 (level vs pattern split) designed after the Gate 4 results were seen; code and tests committed
