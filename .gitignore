@@ -6,3 +6,4 @@ data/processed/
 .DS_Store
 data/holdout/
 data/geo/taxi_zones.zip
+docs/final_report.html

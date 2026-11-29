@@ -1,4 +1,7 @@
-# Gate 6: adaptation (E3, H3) and drift detection (E4, H4)
+# Gate 6: adaptation (E3, H4) and drift detection (E4)
+
+Hypothesis numbers follow the proposal: H4 is explicit adaptation (retraining); drift detection (E4) has no numbered
+hypothesis; H3 (implicit adaptation through lags) is answered from the Gate 4 contrasts, see `final_report.md` section 5.3.
 
 Code: `src/g6_adaptation.py`, `src/g6_drift.py`; tests: `tests/test_g6.py`. Reproduce (raw build and the Gate 4 forecasts
 are needed):
@@ -21,11 +24,11 @@ python src/g6_adaptation.py summarize
   than for H1, but this is untested.
 - Rules: inclusive (primary) and nonflex (no Flex Fare). Horizons 1 and 7 days. LightGBM with the October 2023 settings.
 
-## E3: does adaptation help more after go-live than in an ordinary year? (H3)
+## E3: does adaptation help more after go-live than in an ordinary year? (H4)
 Gain = WAPE(frozen) - WAPE(strategy) on the same days, first 52 weeks of each period. Excess gain = gain from
 2025-01-05 minus gain from 2024-01-07. Inclusive rule, 1 day ahead. Source: `g6_adaptation_gains.csv`.
 
-| Strategy | Gain, 2024 | Gain, 2025 | Excess gain (H3), 95% |
+| Strategy | Gain, 2024 | Gain, 2025 | Excess gain (H4), 95% |
 |---|---|---|---|
 | Weekly full retrain | +0.09 | +1.50 | **+1.42** [+0.97, +1.89] |
 | Sliding 52 weeks | -0.13 | +1.46 | **+1.59** [+1.12, +2.10] |
@@ -48,7 +51,7 @@ All values in percentage points of WAPE.
   retrain, +0.15 [-0.07, +0.43] for 52 weeks. At 7 days ahead the pattern is the same (inclusive full retrain +1.76
   [+1.26, +2.36]; nonflex +0.31 [-0.04, +0.65]).
 
-So H3 holds for recorded demand, but, as with H1 and H2, the extra need to adapt in 2025 comes with the growth in
+So H4 holds for recorded demand, but, as with H1 and H2, the extra need to adapt in 2025 comes with the growth in
 recorded Flex Fare trips, not with demand that excludes them.
 
 **Recovery time** (`g6_adaptation_recovery.csv`, figure `results/figures/g6_recovery.png`): 4-week WAPE returns within
@@ -56,7 +59,7 @@ recorded Flex Fare trips, not with demand that excludes them.
 recovers by itself; the later divergence (from about week 14) is what retraining fixes. Recovery time does not separate
 the strategies and should be reported as descriptive.
 
-## E4: do detectors flag the change, and how often do they cry wolf? (H4)
+## E4: do detectors flag the change, and how often do they cry wolf?
 Thresholds: most sensitive setting with no alarm on the 2023 arm. False alarms: 2024 arm. Delay: days from 2025-01-05 to
 the first alarm. Alarms on 2024-12-29 to 2025-01-04 (recording change) are counted apart; there were none.
 Source: `g6_drift_alarms.csv`. Error detectors at 1 day ahead.
@@ -82,7 +85,7 @@ Source: `g6_drift_alarms.csv`. Error detectors at 1 day ahead.
 - At 7 and 28 days ahead, the error detectors raise no alarm in 2024 or 2025 with 2023 thresholds; with 2024 thresholds,
   Page-Hinkley (inclusive) alarms after 82 and 99 days.
 
-So H4 is not supported: under thresholds that keep false alarms down, these detectors flag the 2025 change months late,
+So detection is not supported: under thresholds that keep false alarms down, these detectors flag the 2025 change months late,
 and mainly through Flex Fare trips.
 
 The drift-triggered strategy above uses these Page-Hinkley thresholds. It refitted on 2025-04-20, 2025-10-26 and

@@ -13,7 +13,7 @@ Strategies, all LightGBM with the October 2023 settings (g4_selected_hparams.jso
 
 Periods: control 2024-01-07 to 2025-01-04 (an ordinary year), treatment 2025-01-05 to 2026-08-31.
 A model refitted on Sunday s uses labels up to s - h only, so every forecast in that week is origin-safe.
-H3 excess gain = (frozen WAPE - strategy WAPE) in the first treatment year minus the same in the control year.
+H4 excess gain = (frozen WAPE - strategy WAPE) in the first treatment year minus the same in the control year.
 Designed on 2026-11-29, after the Gate 4 results were seen; Gate 6 itself was not run before this design was committed.
 """
 import sys
@@ -180,7 +180,7 @@ def summarize():
                 point[p] = (frozen[p].ae.sum() - s.ae.sum()) / frozen[p].y.sum()
             for name, pt, dr in (("gain, control", point["control"], draws["control"]),
                                  ("gain, treatment", point["treatment"], draws["treatment"]),
-                                 ("excess gain (H3)", point["treatment"] - point["control"],
+                                 ("excess gain (H4)", point["treatment"] - point["control"],
                                   draws["treatment"] - draws["control"])):
                 lo, hi = interval(dr)
                 gains.append({"rule": rule, "h": h, "strategy": strategy, "quantity": name,
