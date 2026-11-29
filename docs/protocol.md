@@ -128,6 +128,8 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 - 2026-11-29, after the results were seen: calibration applied to the saved results as a sensitivity check; H1 and H2
   compared with the years without a toll (`g4_interpretation.md`). Primary cells and the decisions of record unchanged.
   Status line rewritten to say the run used an unsigned draft.
+- 2026-11-29: Gate 5 (level vs pattern split) designed after the Gate 4 results were seen; code and tests committed
+  (`253dbc1`) before it was run. Result: `g5_error_causes.md`.
 - 2026-11-29: Gate 6 (adaptation and drift) designed after the Gate 4 results were seen; design and tests committed
   (`a5b315c`) before any Gate 6 run on real data. A second drift calibration on 2024 was added after the first drift
   results were seen. Results and limits: `g6_results.md`. Not covered by any sign-off.
