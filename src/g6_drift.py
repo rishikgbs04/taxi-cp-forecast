@@ -10,7 +10,9 @@ Four detectors, each run on every yearly arm (first target 2023-01-08, 2024-01-0
   MMD                   spatial drift: last 14 days of zone trip shares (60 units) against the training year
 
 Thresholds are set on the 2023 arm only: the most sensitive setting that raises no alarm there. The 2024 arm then
-gives false alarms in an ordinary year, and the 2025 arm the delay after go-live. Alarms on 2024-12-29 to 2025-01-04
+gives false alarms in an ordinary year, and the 2025 arm the delay after go-live. 2023 itself drifted a lot (a model
+trained on 2022 forecasting the recovery year), so these thresholds are loose. As a check added after seeing that,
+thresholds are also set on the 2024 arm; then 2024 false alarms are zero by construction and only the delay is new. Alarms on 2024-12-29 to 2025-01-04
 are counted apart, because trip recording changed then. Runs for the inclusive and nonflex rules: if an alarm
 disappears without Flex Fare trips, it is about Flex Fare, not the toll.
 """
@@ -129,7 +131,7 @@ def input_streams(wide, year):
     weekday = total[ref_days].groupby(ref_days.dayofweek).mean()
     level = total - weekday.reindex(total.index.dayofweek).to_numpy()
     shares = wide.div(wide.sum(axis=1), axis=0)
-    return {"ref_level": level[ref_days].to_numpy(), "level": level[arm_days],
+    return {"ref_days": ref_days, "ref_level": level[ref_days].to_numpy(), "level": level[arm_days],
             "ref_shares": shares.loc[ref_days].to_numpy(), "shares": shares.loc[arm_days]}
 
 
@@ -202,15 +204,18 @@ def main():
             series.append(stats[year].reset_index().assign(rule=rule, arm_year=year))
         for h in HORIZONS:
             errors = load_errors(rule, h)
-            cal = calibrate(errors[CALIBRATION_ARM], stats[CALIBRATION_ARM])
-            thresholds[f"{rule}, h={h}"] = cal
-            for year in ARMS:
-                for row in summarize(alarms(errors[year], stats[year], cal), year):
-                    # KS and MMD do not depend on the horizon; keep them once, under h = 1.
-                    if row["detector"] in ("KS", "MMD") and h != 1:
+            for cal_arm in (CALIBRATION_ARM, ORDINARY_ARM):
+                cal = calibrate(errors[cal_arm], stats[cal_arm])
+                thresholds[f"{rule}, h={h}" + ("" if cal_arm == CALIBRATION_ARM else ", calibrated on 2024")] = cal
+                for year in ARMS:
+                    if cal_arm == ORDINARY_ARM and year < POLICY_ARM:
                         continue
-                    summary.append({"rule": rule, "h": h if row["detector"] not in ("KS", "MMD") else "all",
-                                    **row})
+                    for row in summarize(alarms(errors[year], stats[year], cal), year):
+                        # KS and MMD do not depend on the horizon; keep them once, under h = 1.
+                        if row["detector"] in ("KS", "MMD") and h != 1:
+                            continue
+                        summary.append({"rule": rule, "h": h if row["detector"] not in ("KS", "MMD") else "all",
+                                        "calibrated_on": cal_arm, **row})
             print(f"drift done: {rule}, h={h}", flush=True)
     out = pd.DataFrame(summary)
     out.to_csv(TABLES / "g6_drift_alarms.csv", index=False)

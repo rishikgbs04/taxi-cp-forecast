@@ -45,6 +45,7 @@ class DetectorTest(unittest.TestCase):
         x = np.r_[np.zeros(50), np.ones(50), np.zeros(50)]
         alarms = D.page_hinkley(x, 0.0, 2.0)[0]
         self.assertGreaterEqual(len(alarms), 2)
+        self.assertLessEqual(len(alarms), 6)             # without a restart it would alarm on every later day
         self.assertTrue(alarms[0] >= 50 and any(a >= 100 for a in alarms))
 
     def test_adwin_finds_a_shift_and_not_noise(self):
@@ -70,6 +71,8 @@ class DetectorTest(unittest.TestCase):
         s = D.input_streams(wide, 2023)
         self.assertEqual(len(s["ref_level"]), 364 - len(OUTAGES[(OUTAGES >= "2022-01-09") & (OUTAGES < "2023-01-08")]))
         self.assertEqual(s["level"].index.min(), D.ARMS[2023])
+        self.assertEqual(s["ref_days"].max(), D.ARMS[2023] - DAY)
+        self.assertEqual(s["ref_days"].min(), D.ARMS[2023] - 364 * DAY)
         self.assertTrue((s["level"].index <= D.arm_end(2023)).all())
         self.assertFalse(s["level"].index.isin(OUTAGES).any())
         np.testing.assert_allclose(s["shares"].sum(axis=1), 1)
@@ -151,6 +154,21 @@ class AdaptationTest(unittest.TestCase):
             keep = a.date <= cut
             np.testing.assert_allclose(a.yhat[keep], b.yhat[keep], err_msg=strategy)
             self.assertFalse(np.allclose(a.yhat[~keep], b.yhat[~keep]), strategy)
+
+    def test_drift_alarms_use_only_actuals_known_at_the_origin(self):
+        wide, cut = panel(9), pd.Timestamp("2025-01-22")           # a Wednesday
+        later = wide.copy()
+        later.loc[cut:] *= 3
+        runs = {}
+        for name, w in (("same", wide), ("later", later)):
+            log = []
+            runs[name] = A.run_strategy("drift-triggered", self.frame(w, 7), w, 7, *SHORT["treatment"], HP,
+                                        ph_lambda=0.5, log=log)
+            runs[name + " fits"] = [r["sunday"] for r in log]
+        keep = runs["same"].date < cut + 7 * DAY                    # targets that cannot see day `cut` at h = 7
+        np.testing.assert_allclose(runs["same"].yhat[keep], runs["later"].yhat[keep])
+        self.assertEqual(runs["same fits"], [SHORT["treatment"][0]])
+        self.assertGreater(len(runs["later fits"]), 1)              # the change is found once it is known
 
     def test_frozen_fits_once_and_drift_triggered_refits_only_on_an_alarm(self):
         wide = panel(6)
