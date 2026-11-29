@@ -51,7 +51,9 @@ The new Gate 4 yearly-arm forecasts are generated separately by `src/g4_transiti
 | `docs/g4_bootstrap_coverage.md` | Simulation design, measured coverage, Monte Carlo uncertainty and scope limits |
 | `docs/g4_transition_validation.md` | Transition-window behavior, synthetic results and pending real-data work |
 | `docs/g4_frozen_arms.md` | Real-data fitting command, output schemas and interpretation limits |
-| `docs/protocol.md` | Draft E1/E2 evaluation protocol, awaiting team sign-off |
+| `src/g4_calibration.py`, `tests/test_g4_calibration.py` | Zone-panel interval calibration (coverage, power) and its application to the saved Gate 4 contrasts |
+| `docs/g4_interpretation.md` | Calibrated primary cells; H1 and H2 next to years without a toll |
+| `docs/protocol.md` | E1/E2 evaluation protocol; Gate 4 ran from this draft without team sign-off |
 | `docs/LLM_HANDOFF.md` | What changed, rules for coding assistants, remaining work |
 | `tests/test_ingest.py` | Smoke test of the ingestion on synthetic TLC-schema files |
 
@@ -65,7 +67,7 @@ python tests/test_coverage_simulation.py
 Results are saved as `results/tables/g4_bootstrap_coverage*`. See
 [`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md) for the measured
 undercoverage and the distinction between this three-segment simulation and
-the pending zone-panel coverage evaluation. The owner's sign-off override is
+the pending zone-panel coverage evaluation. Akarsh's sign-off override is
 recorded in `docs/protocol.md`.
 
 Gate 4's transition-window and synthetic-shift checks also run without raw data:
@@ -140,9 +142,20 @@ primary decisions remain nominal and must be interpreted with those limits.
 Existing completion outputs are preserved. If only figure rendering needs
 retrying, run `python src/g4_report.py` after preserving any partial report files.
 
-The project owner explicitly overrode the sign-off prerequisite on November 24,
-2026; the pending team signatures no longer block this work. Coverage limitations
-still need reporting, and September 2026 remains reserved for Gate 8.
+Akarsh overrode the sign-off prerequisite on November 24, 2026; Rishik and Nitin had
+not signed. Coverage limitations still need reporting, and September 2026 remains
+reserved for Gate 8.
+
+Zone-panel calibration and interpretation (no refitting; reads the saved forecasts):
+
+```bash
+python src/g4_calibration.py coverage   # about 12 min; factors already committed
+python src/g4_calibration.py power      # about 3 min
+python src/g4_calibration.py apply      # under 1 min; checks it reproduces g4_contrasts.csv first
+```
+
+See [`docs/g4_interpretation.md`](docs/g4_interpretation.md): with calibrated intervals weekday mean H1 becomes
+"cannot tell"; LightGBM H1 matches an ordinary year; H2 is a Flex Fare effect, not toll exposure.
 
 ## Data
 

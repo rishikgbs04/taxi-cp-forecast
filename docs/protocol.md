@@ -1,10 +1,8 @@
 # Evaluation protocol: E1 (degradation) and E2 (spatial concentration)
 
-Status: **draft for team sign-off.** No excess-degradation or exposure-contrast estimate is computed until
-all three members agree. After sign-off, every change is dated in the log at the end.
-
-Execution override: Akarsh authorized proceeding without team signatures on
-2026-11-24; see the log. The evaluation design below remains unchanged.
+Status: **Gate 4 was run on 2026-11-24 from this draft, without team sign-off.** Akarsh recorded an override (see log);
+Rishik and Nitin had not signed. Report the results as coming from an unsigned draft. Every later change is dated in the
+log, with whether it was made before or after the results were seen.
 
 | Member | Read and agreed (date) |
 |---|---|
@@ -76,7 +74,8 @@ The control evaluation starts after the validation month.
 - Bias is reported next to every WAPE.
 
 **Primary cells:** zone panel, inclusive rule, horizon 1 day, models *weekday mean* (level reference) and
-*lagged LightGBM*, for H1 and H2: four cells, Holm-adjusted. Everything else is secondary.
+*lagged LightGBM*, for H1 and H2: four cells, Holm-adjusted. Everything else is secondary. This is what was run.
+A LightGBM-only family (two cells) was proposed in PR 8 before the run but not adopted; it is not reported as primary.
 
 ## Uncertainty and decision rule
 - Block bootstrap over days, 28-day blocks, 2,000 draws, all units together, arms independent. 7-day blocks as a check.
@@ -84,8 +83,28 @@ The control evaluation starts after the validation month.
   so pre-policy pseudo-cutoffs (targets end before 2024-12-29) are shown next to them.
 - Equivalence margin: 2 pp. **Supported:** adjusted interval above 0. **Not supported:** interval within ±2 pp, or
   below 0. **Cannot tell:** anything else. Intervals above 0 but inside ±2 pp are "supported, small".
-- Measured 95% half-widths, zone panel, inclusive, h = 1 (legacy settings, 1,000 draws): H1 2.9 pp weekday mean,
-  1.3 pp LightGBM; H2 1.9 and 1.7 pp. Detectable at 80% power is about 1.4 times these, before Holm.
+- Half-widths in the first draft (H1 2.9 pp weekday mean, 1.3 pp LightGBM; H2 1.9 and 1.7 pp) were too narrow; see
+  calibration below.
+
+### Interval calibration (sensitivity check)
+Factors were fixed before any estimate existed (committed 2026-11-24 18:48 EST, published in PR 8 at 19:19; estimates
+first committed at 19:59). Reporting calibrated intervals was decided after the results were seen.
+- On simulated years without any change (daily error process fitted to the 2022-23 and 2023-24 arms, targets to
+  2024-12-28, 1,000 simulations), plain 95% intervals covered zero 44-48% of the time for weekday mean and 82-92% for
+  LightGBM. Longer blocks did not fix it.
+- Intervals for 364-day, 28-day-block comparisons are widened around the estimate by a fixed factor per model, horizon
+  and estimand (`g4_calibration.csv`, the larger of the two years, never below 1). At h = 1: weekday mean 3.0 (H1) and
+  3.2 (H2), LightGBM 1.2 and 1.5. On fresh simulations coverage is then 92-94% (weekday mean) and 94-99% (LightGBM).
+- The error process has weekday means and autoregression on 1-, 7- and 28-day means, with a bootstrap bias correction
+  for persistence (largest root capped at 0.99).
+- The empirical-null check in `g4_zone_coverage.csv` (88-93%) resamples 28-day pieces of 2024. That removes slow
+  drift, which is why it finds less undercoverage.
+- Limits: the factors depend on this error model and on one year at a time; one year's factor gave 85-99% LightGBM
+  coverage on the other. If whole years differed at random by 10% in error level, LightGBM H1 coverage would fall to
+  65-74%; H2 is hardly affected.
+- Calibrated results: `g4_calibrated_contrasts.csv`, `g4_calibrated_primary.csv`, explained in `g4_interpretation.md`.
+  Of the four primary cells only weekday mean H1 changes, from "supported" to "cannot tell".
+- Power figures in `g4_power.csv` were simulated for a LightGBM-only family of two cells, not the four cells that ran.
 
 ## Added after seeing data
 Not in the proposal: count rules, Flex Fare split, outage repair, exposure share, extra transitions, September 2026.
@@ -105,4 +124,8 @@ Tested and dropped: channel-aware forecasting (worse in all six cells, by 0.2-1.
 - 2026-11-23: first draft.
 - 2026-11-24: Akarsh explicitly overrode the team sign-off prerequisite and authorized proceeding with pending features and real-data experiments. Agreement cells remain unchanged. The evaluation design and September holdout restriction remain in force.
 - 2026-11-24: Gate 4 numerical specification: percentile block-bootstrap intervals; Holm two-sided p-values for the four primary cells; simultaneous Holm-compatible directional bounds with alpha/2 allocated to each tail. Zero bounds marked open exclude zero. This avoids interpreting data-ranked marginal intervals as simultaneous confidence bounds. Coverage diagnostics are marginal empirical-null checks and qualify nominal decisions.
+- 2026-11-24, before the run: zone-panel calibration factors, coverage and power computed on pre-policy data (PR 8).
+- 2026-11-29, after the results were seen: calibration applied to the saved results as a sensitivity check; H1 and H2
+  compared with the years without a toll (`g4_interpretation.md`). Primary cells and the decisions of record unchanged.
+  Status line rewritten to say the run used an unsigned draft.
 - 2026-11-24: Pre-policy annual pseudo-cutoffs use December 24 and December 31, 2023, each matched to an arm beginning 364 days earlier. Earlier cutoffs lack the 55-day rolling-feature warm-up needed for h=28; later annual targets cross December 28, 2024. Dates were selected by history/target availability, not their results. These overlapping diagnostics use the shared October 2023 selection retrospectively and are not independent placebo replications.

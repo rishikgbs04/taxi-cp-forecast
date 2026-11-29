@@ -1,5 +1,7 @@
 # Handoff guide for teammates and their coding assistants
 
+Last updated: 2026-11-29 (Gate 4 has been run; calibration and interpretation added).
+
 Read this before changing code. Part 1 says what changed after the Nov 11 checkpoint (commit `52d259f`).
 Part 2 is what an LLM assistant must follow. Part 3 is the remaining work.
 
@@ -67,6 +69,8 @@ four yearly arms, with annual and matched 240-day descriptive metrics. See
 `docs/g4_frozen_arms.md`. Gate 4 completion now computes contrasts, inference,
 primary Holm decisions and pre-policy pseudo-cutoffs via `bash run_gate4.sh`.
 **H1/H2 point estimates are now computed. Do not describe them as unseen.**
+Read [`docs/g4_interpretation.md`](g4_interpretation.md) before writing about them: with calibrated intervals (`src/g4_calibration.py`)
+weekday mean H1 becomes "cannot tell"; LightGBM H1 equals the ordinary yearly change; H2 tracks Flex Fare, not toll exposure.
 Coverage diagnostics and retrospective/overlapping pseudo-cutoff limitations
 qualify the nominal results; completing the code does not guarantee 95% coverage.
 The measured primary marginal coverages are below nominal 95%, so the coverage
@@ -78,12 +82,9 @@ do not describe Gate 4 as having passed calibration.
 ## Part 2. Rules for LLM assistants
 
 ### Stop and ask a human first
-Session override recorded in the protocol log (2026-11-24): Akarsh authorized
-proceeding without team sign-off. Rule 1 below is superseded for this work;
-the holdout and scientific design restrictions still apply.
-
-1. **Gate 4 before sign-off.** If any name in the sign-off table of `docs/protocol.md` is blank, do not compute, print or
-   plot H1 or H2 point estimates. Never fill in the table yourself. Interval widths and simulated data are fine.
+1. **Gate 4 results are fixed.** They were run on 2026-11-24 from an unsigned draft (see the protocol status). Do not
+   rerun Gate 4 with other settings, rules, models or blocks to get different decisions. Any new analysis of 2025 data
+   is post-hoc: label it so, and log it in the protocol with the date. Never fill in the sign-off table for anyone.
 2. **The September 2026 holdout.** Do not download, open or score it before Gate 8, and score it only once then.
    Use `--end 2026-08` in every command that writes to `data/raw`: a September file there would silently enter the panel.
 3. **Anything in the protocol**: count rules, windows, units, primary cells, margin, tuning grid. Changes need team
@@ -145,6 +146,7 @@ and the PR lists what was not verified.
 
 | Gate | Work | New files |
 |---|---|---|
+| 4 | Done: tuning, frozen arms, contrasts, Holm decisions, pseudo-cutoffs, coverage, calibration, interpretation | `g4_*.py` |
 | 5 | Error causes: level vs pattern (bias removed), by channel, count rule and exposure. Descriptive | `src/error_causes.py` |
 | 6 | E3 adaptation: frozen, weekly full retrain, sliding 4/12/26/52 weeks, policy-aware, drift-triggered, fine-tuning; recovery curve on later unseen weeks | `src/adaptation.py` |
 | 6 | E4 drift: KS, MMD, Page-Hinkley, ADWIN. Thresholds from 2023 only; 2024 false alarms; delay after Jan 5, 2025. Report alarms around Dec 30 - Jan 1 apart, since recording changed then | `src/drift.py` |
@@ -160,7 +162,7 @@ and the PR lists what was not verified.
 2. **Tests with synthetic data:** windows start on Sunday, match by weekday and have 364 target days; training ends at
    first target - `h` and spans 364 days; the contrast recovers an injected shift and is near zero without one.
    Implemented; run `python src/e1_transitions.py --synthetic-check` and `python tests/test_transitions.py`.
-3. **Check sign-off.** Superseded by Akarsh's explicit 2026-11-24 override; proceed without filling signatures.
+3. **Check sign-off.** Not done: Akarsh overrode it on 2026-11-24; Rishik and Nitin had not signed.
 4. **Tune** on October 2023 with the protocol grid; save the selection.
    Complete: `python src/g4_tuning.py` produced `g4_selected_hparams.json`.
    Reuse that selection for all arms; the command refuses to overwrite existing tuning outputs.
@@ -178,6 +180,8 @@ and the PR lists what was not verified.
    Implemented: two feasible matched annual cutoffs for both primary models, all
    four rules and horizons. They are retrospective and highly overlapping.
    `g4_primary_and_pseudo.png` displays primary estimates/intervals alongside them.
+8. **Calibrate and interpret.** `python src/g4_calibration.py apply` widens the saved intervals by the zone-panel factors
+   (fixed before the run) and writes `g4_calibrated_*.csv` and `g4_interpretation.csv`. See `docs/g4_interpretation.md`.
 
 Minimal pattern (one model, one arm):
 ```python
@@ -191,7 +195,9 @@ yhat = model.predict(test, wide)
 ```
 
 ### Open items for people
-- Agree on `inclusive` as primary, the 2 pp margin and the four primary cells, then sign `docs/protocol.md`.
+- Decide how the report presents Gate 4: decisions of record as run, calibrated intervals beside them, and the
+  comparison with years without a toll. Say that the protocol was not signed before the run.
+- `g4_transition_predictions.parquet` is 64 MB, above GitHub's 50 MB warning size. Consider Git LFS or regenerating it.
 - Open the [TLC data dictionary](https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_yellow.pdf)
   and confirm that `payment_type = 0` is Flex Fare. This was taken from a search result only.
 - Nobody knows why some Flex Fare rows have negative fares. Use the rules to bound it; do not invent a reason.
