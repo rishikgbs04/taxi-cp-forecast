@@ -227,8 +227,8 @@ class AdaptationTest(unittest.TestCase):
             rec = pd.read_csv(Path(t) / "g6_adaptation_recovery.csv").set_index("strategy")
         self.assertAlmostEqual(gains.estimate["sliding 4w", "gain, control"], 0.02)
         self.assertAlmostEqual(gains.estimate["sliding 4w", "gain, treatment"], 0.04)
-        self.assertAlmostEqual(gains.estimate["sliding 4w", "excess gain (H3)"], 0.02)
-        self.assertAlmostEqual(gains.lo95["sliding 4w", "excess gain (H3)"], 0.02)
+        self.assertAlmostEqual(gains.estimate["sliding 4w", "excess gain (H4)"], 0.02)
+        self.assertAlmostEqual(gains.lo95["sliding 4w", "excess gain (H4)"], 0.02)
         self.assertEqual(rec.weeks_to_recover["sliding 4w"], 4)      # earliest possible: first full 4-week window
 
 
