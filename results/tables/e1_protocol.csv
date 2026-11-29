@@ -1,0 +1,13 @@
+cutoff,h,train_start,train_end,pre_start,pre_end,post_start,post_end,settings_source,ridge_alpha,lgbm_leaves,lgbm_trees,interpretation
+REAL 2025-01-05,1,,2024-10-31,2024-11-01,2025-01-04,2025-01-05,2025-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,real cutoff
+REAL 2025-01-05,7,,2024-10-25,2024-11-01,2025-01-04,2025-01-05,2025-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,real cutoff
+REAL 2025-01-05,28,,2024-10-04,2024-11-01,2025-01-04,2025-01-05,2025-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,real cutoff
+placebo 2024-09-01,1,,2024-06-27,2024-06-28,2024-08-31,2024-09-01,2024-11-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2024-09-01,7,,2024-06-21,2024-06-28,2024-08-31,2024-09-01,2024-11-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2024-09-01,28,,2024-05-31,2024-06-28,2024-08-31,2024-09-01,2024-11-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2024-10-01,1,,2024-07-27,2024-07-28,2024-09-30,2024-10-01,2024-12-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2024-10-01,7,,2024-07-21,2024-07-28,2024-09-30,2024-10-01,2024-12-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2024-10-01,28,,2024-06-30,2024-07-28,2024-09-30,2024-10-01,2024-12-04,legacy checkpoint settings; diagnostic only,300.0,15,200,pre-policy placebo
+placebo 2026-01-05,1,2025-03-01,2025-10-31,2025-11-01,2026-01-04,2026-01-05,2026-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,post-policy diagnostic
+placebo 2026-01-05,7,2025-03-01,2025-10-25,2025-11-01,2026-01-04,2026-01-05,2026-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,post-policy diagnostic
+placebo 2026-01-05,28,2025-03-01,2025-10-04,2025-11-01,2026-01-04,2026-01-05,2026-03-10,legacy checkpoint settings; diagnostic only,300.0,15,200,post-policy diagnostic

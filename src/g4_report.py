@@ -124,7 +124,7 @@ def render(table_dir=None, figure_dir=None):
               "Pseudo-cutoffs: " + ", ".join(metadata["pseudo_cutoffs"]) + "; highly overlapping annual windows.",
               "All pseudo comparisons are retrospective because October 2023 tuning overlaps the control targets.",
               "September 2026 remains untouched. Python 3.12 locked environment has not been verified."]
-    destinations[2].write_text("\n".join(lines) + "\n")
+    destinations[2].write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("Saved Gate 4 findings and both figures")
 
 
