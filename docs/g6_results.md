@@ -1,7 +1,7 @@
 # Gate 6: adaptation (E3, H4) and drift detection (E4)
 
 Hypothesis numbers follow the proposal: H4 is explicit adaptation (retraining); drift detection (E4) has no numbered
-hypothesis; H3 (implicit adaptation through lags) is answered from the Gate 4 contrasts, see `final_report.md` section 5.3.
+hypothesis; H3 (implicit adaptation through lags) is answered from the Gate 4 contrasts, see the final report, Section 4.3.
 
 Code: `src/g6_adaptation.py`, `src/g6_drift.py`; tests: `tests/test_g6.py`. Reproduce (raw build and the Gate 4 forecasts
 are needed):

@@ -3,7 +3,7 @@
 Final project for Machine Learning, NYU Tandon School of Engineering, Fall 2026.
 Team: Rishik Gannavarapu, Nitin Mohan, Akarsh Malik.
 
-**Report:** [`docs/final_report.pdf`](docs/final_report.pdf)
+**Report:** [`docs/final_report.pdf`](docs/final_report.pdf) (NeurIPS 2026 format; LaTeX source in `docs/neurips/`)
 
 ## What this project is about
 
@@ -69,7 +69,7 @@ Then, in order:
 The tuning, yearly-model and `run_gate4.sh` steps refuse to overwrite their saved outputs; move the old files first
 if you want to rerun them.
 The September 2026 check (`src/g8_september.py`) was run once and will not run again.
-`docs/build_report.py` needs `pip install markdown==3.7` and Microsoft Edge or Google Chrome.
+`docs/build_report.py` needs [Tectonic](https://tectonic-typesetting.github.io) or a TeX distribution with `latexmk`.
 
 ## Repository layout
 
@@ -87,7 +87,7 @@ error analysis, g6 adaptation and drift (E3, E4), and g8 the September 2026 hold
 | `src/g5_error_causes.py` | Level vs pattern split of the forecast errors |
 | `src/g6_adaptation.py`, `src/g6_drift.py` | Adaptation strategies and drift detectors |
 | `src/g8_september.py` | One-time September 2026 check |
-| `src/report_figures.py`, `docs/build_report.py` | Report figures and PDF |
+| `src/report_figures.py`, `docs/neurips/`, `docs/build_report.py` | Report figures, LaTeX source (official NeurIPS 2026 style) and PDF build |
 | `src/experiments.py`, `src/ablations.py`, `src/error_analysis.py`, `src/iterate.py`, `src/event_time.py`, `src/normalization_ablation.py`, `src/anomaly_iteration.py`, `src/origin_sensitivity.py`, `src/figures.py`, `src/report_numbers.py`, `src/data.py` | Checkpoint experiments on three city-wide segments (MVP and investigation checkpoints), run by `run_all.sh` |
 | `tests/` | Unit and integration tests, including checks that no model sees data after its forecast date |
 | `results/tables/`, `results/figures/` | All saved results |
@@ -97,7 +97,7 @@ error analysis, g6 adaptation and drift (E3, E4), and g8 the September 2026 hold
 
 | File | Contents |
 |---|---|
-| [`docs/final_report.pdf`](docs/final_report.pdf) | Final report (source: `docs/final_report.md`) |
+| [`docs/final_report.pdf`](docs/final_report.pdf) | Final report, NeurIPS format (source: `docs/neurips/main.tex`) |
 | [`docs/protocol.md`](docs/protocol.md) | Evaluation plan, decision rules and a dated log of every change |
 | [`docs/g4_frozen_arms.md`](docs/g4_frozen_arms.md), [`docs/g4_interpretation.md`](docs/g4_interpretation.md) | Yearly comparison: method, outputs, and how to read H1 and H2 |
 | [`docs/g4_bootstrap_coverage.md`](docs/g4_bootstrap_coverage.md), [`docs/g4_transition_validation.md`](docs/g4_transition_validation.md) | Early coverage check and synthetic tests of the yearly windows |

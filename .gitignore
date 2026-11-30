@@ -6,4 +6,11 @@ data/processed/
 .DS_Store
 data/holdout/
 data/geo/taxi_zones.zip
-docs/final_report.html
+docs/neurips/*.aux
+docs/neurips/*.log
+docs/neurips/*.bbl
+docs/neurips/*.blg
+docs/neurips/*.out
+docs/neurips/*.fls
+docs/neurips/*.fdb_latexmk
+docs/neurips/main.pdf
