@@ -104,8 +104,7 @@ error analysis, g6 adaptation and drift (E3, E4), and g8 the September 2026 hold
 | [`docs/g5_error_causes.md`](docs/g5_error_causes.md) | Level vs pattern error |
 | [`docs/g6_results.md`](docs/g6_results.md) | Adaptation and drift detection |
 | [`docs/g8_september_plan.md`](docs/g8_september_plan.md), [`docs/g8_september_results.md`](docs/g8_september_results.md) | September 2026 prediction (written first) and result |
-| [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md) | November checkpoint and the fixes to its evaluation |
-| [`docs/LLM_HANDOFF.md`](docs/LLM_HANDOFF.md) | Handoff notes for contributors: what changed, working rules, remaining work |
+| [`docs/checkpoint_investigation_iteration.md`](docs/checkpoint_investigation_iteration.md) ([PDF as submitted](docs/checkpoint_investigation_iteration.pdf)), [`docs/evaluation_protocol.md`](docs/evaluation_protocol.md) | November checkpoint and the fixes to its evaluation |
 
 ## Data and licences
 

@@ -1,8 +1,8 @@
 # E0/E1 temporal evaluation diagnostics
 
 This documents the checkpoint's 65-day diagnostic, distinct from the draft
-core H1/H2 design in [protocol.md](protocol.md). The team protocol and
-[handoff](LLM_HANDOFF.md) govern future experiments. No protocol choices,
+core H1/H2 design in [protocol.md](protocol.md). The team protocol governs
+later experiments. No protocol choices,
 sign-off entries or holdout data were changed during merge resolution.
 
 ## Origin boundaries
