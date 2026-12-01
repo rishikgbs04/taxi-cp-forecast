@@ -83,7 +83,11 @@ boundary, so we can compare the year that crosses the start date with an ordinar
 exposed to the toll with zones that are not.
 
 Our guiding question was: \textbf{do demand models trained before the toll lose more accuracy after it than they
-would in an ordinary year, where does it happen, and what fixes it?} In the proposal we stated four hypotheses:
+would in an ordinary year, where does it happen, and what fixes it?} As a machine learning task this is supervised
+regression on a time series panel: for each of 60 zone units and each day, predict the number of yellow-taxi
+pickups 1, 7 or 28 days ahead from information available when the forecast is made, scored by WAPE
+(Section~\ref{sec:eval}). What we study is how that accuracy changes across the policy date. In the proposal we
+stated four hypotheses:
 \begin{itemize}
   \item \textbf{H1 (excess degradation):} models trained on 2024 and tested on 2025 degrade more than models
         trained on 2023 and tested on 2024.
@@ -166,11 +170,28 @@ weekday mean (the training-year average for each unit and weekday), Ridge regres
 Ridge and LightGBM with lagged demand, and ``level-normalized'' versions of the last two, where lags and target are
 measured relative to the most recent observed week. Each step adds one ingredient (calendar, recent demand,
 nonlinearity, level normalization), so a difference between neighbouring models tells us which ingredient matters.
-LightGBM was already our strongest model at the MVP checkpoint. We forecast 1, 7 and 28 days ahead.
-Hyperparameters were tuned once on October 2023 and shared by every experiment (Ridge $\alpha=10$; LightGBM with 31
-leaves and 400 trees). For adaptation we used retraining schedules from the concept drift literature
-\citep{gama2014survey}, and for drift detection two error-based detectors (Page-Hinkley, ADWIN) and two tests on the
-inputs (KS, MMD), as compared by \citet{rabanser2019failing}.
+LightGBM was already our strongest model at the MVP checkpoint. For adaptation we used retraining schedules from the
+concept drift literature \citep{gama2014survey}, and for drift detection two error-based detectors (Page-Hinkley,
+ADWIN) and two tests on the inputs (KS, MMD), as compared by \citet{rabanser2019failing}.
+
+\textbf{Features.} Every learned model is a direct forecaster: one model per horizon $h$, fit on all 60 units
+together, predicting $\log(1+y_t)$ from data up to day $t-h$. The log scale keeps busy and quiet zones on a similar
+footing during training. Calendar features are weekday, weekend, month, a yearly sine/cosine pair, federal holidays
+and the days before and after them, and a Christmas--New Year window, plus an indicator for each unit. Ridge
+one-hot encodes weekday and month and adds weekday-by-unit terms, because zones have different weekly shapes;
+LightGBM can learn those interactions itself. The lag features are the last seven observed days ($t-h$ back to
+$t-h-6$), the four most recent same-weekday values available at that horizon, and a 28-day rolling mean, all in log
+space. The level-normalized variants subtract the mean of the last observed week from every lag and from the target,
+so a level shift moves the reference point rather than the learned mapping.
+
+\textbf{Hyperparameters.} We tuned once, on October 2023, before the 2024 and 2025 test years (it does overlap the
+\arm{2022}{2023} reference year, which we only use as a check). Each candidate was trained on the 364 days before the
+forecast origin, as in the main experiments, and scored on the 31 days of October. The grid was Ridge
+$\alpha \in \{10, 100, 300, 1000, 3000, 10000\}$ and LightGBM with 7, 15 or 31 leaves and 200 or 400 trees (learning
+rate 0.03). We picked the setting with the lowest WAPE averaged over the three horizons and both normalization
+variants: $\alpha=10$, and 31 leaves with 400 trees. Using one setting for every year and experiment means no
+difference between years can come from retuning. The proposal planned to tune on the last two months of each training
+year; we dropped that because it would have given each year different settings.
 
 % ---------------------------------------------------------------------------------------------
 \section{Evaluation pipeline}
@@ -262,7 +283,7 @@ the four previous same weekdays.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{report_flex_recording.png}
+  \includegraphics[width=0.85\linewidth]{report_flex_recording.png}
   \caption{Share of yellow-taxi records that are Flex Fare (red), and share of Flex Fare records with a negative
   fare (blue). The stars are September 2026, which we only opened at the very end (Section~\ref{sec:holdout}).}
   \label{fig:flex}
@@ -305,7 +326,7 @@ without a toll.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{report_by_rule.png}
+  \includegraphics[width=0.85\linewidth]{report_by_rule.png}
   \caption{H1 and H2 for LightGBM, 1 day ahead, by count rule (red), next to transitions without a toll (grey).
   The 2025 change appears only when Flex Fare trips are counted.}
   \label{fig:byrule}
@@ -353,7 +374,7 @@ recorded trips outside the zone (Figure~\ref{fig:level}).
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{report_level_pattern.png}
+  \includegraphics[width=0.85\linewidth]{report_level_pattern.png}
   \caption{Change in WAPE split into level and pattern parts, by zone group (LightGBM, inclusive rule, 1 day
   ahead).}
   \label{fig:level}
@@ -395,7 +416,7 @@ go-live; the gap that retraining closes opens later in the year (Figure~\ref{fig
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{report_recovery.png}
+  \includegraphics[width=0.85\linewidth]{report_recovery.png}
   \caption{Four-week rolling WAPE for five strategies from January 5, 2025 (solid) and from January 7, 2024
   (dotted), with and without Flex Fare trips.}
   \label{fig:recovery}
@@ -467,15 +488,13 @@ fake cutoffs on other dates did the same. The 65-day window before go-live cover
 the comparison mostly measured how hard holidays are to forecast, and we switched to comparing whole years. To get
 zone-level data and an extra control year we rebuilt everything from the raw files; that is when we found the Flex
 Fare recording problem, and we added the four count rules so we could see whether our conclusions depended on it.
-The yearly comparison then gave H2 the wrong sign, with both H1 and H2 changing with the count rule. The error
-analysis showed the extra error was a level error outside the toll zone that disappeared without Flex Fare;
-retraining helped and detectors fired mostly because of Flex Fare too; and the September prediction held.
-Table~\ref{tab:failed} lists what did not work, and Table~\ref{tab:assumptions} the assumptions we had to revise.
+Once the yearly comparison gave H2 the wrong sign and both contrasts moved with the count rule, each later
+experiment tested the Flex Fare explanation from a new angle. Table~\ref{tab:failed} lists what did not work, and Table~\ref{tab:assumptions} the assumptions we had to revise.
 
 \begin{table}[t]
   \caption{Things that did not work.}
   \label{tab:failed}
-  \centering\small
+  \centering\footnotesize
   \begin{tabular}{L{0.42\linewidth}L{0.52\linewidth}}
     \toprule
     What we tried & What happened \\
@@ -503,12 +522,12 @@ data was not in travel but in record keeping, and it started on the day the toll
 the one we predicted. LightGBM degraded by the same amount in 2025 as in an ordinary year, but for a different
 reason (a level error instead of a pattern error). Every adaptation strategy, including the frozen model, was back
 near its usual accuracy within four to seven weeks of go-live, so the gap that retraining closes opened later in the
-year. Finally, our own bootstrap intervals covered zero less than half the time for one of the two primary models.
+year. And our own bootstrap intervals turned out to be too narrow (Section~\ref{sec:coverage}).
 
 \begin{table}[t]
   \caption{Assumptions we had to revise.}
   \label{tab:assumptions}
-  \centering\small
+  \centering\footnotesize
   \begin{tabular}{L{0.38\linewidth}L{0.56\linewidth}}
     \toprule
     What we assumed in the proposal & What we found \\
@@ -546,8 +565,7 @@ change only 21--32\% of the time.
 
 Some things went well. We wrote an evaluation plan with a decision rule before running the main comparison, kept a
 log of which results we had seen and when, committed the code and tests for each experiment before running it on
-real data, and wrote down the September prediction before opening the data. The whole pipeline reproduces from a
-fresh copy of the repository. Some things did not. Our plan said all three of us would sign off on it before
+real data, and wrote down the September prediction before opening the data. Some things did not. Our plan said all three of us would sign off on it before
 computing the main results, but the main comparison was run before everyone had signed. The interval correction and
 the idea of using LightGBM as the only primary model were written up before that run but adopted after it, so we
 report them as checks and keep the original decisions as the results of record. The error analysis and the
@@ -565,12 +583,11 @@ Appendix~\ref{app:timeline}).
         ``cannot tell'' with the detectable effect size rather than ``no effect''.
   \item \textbf{Data leakage.} We found and fixed two places in our checkpoint code where training data ran past the
         first forecast date. Our tests now change all future demand and check that past forecasts stay the same.
-  \item \textbf{Scale.} We processed 207.7 million raw records by aggregating one month at a time; the daily panels
-        take 43\,MB.
   \item \textbf{Coordinating parallel work.} Two of us built overlapping versions of the yearly comparison. We added
         tests that check both versions use the same windows and produce the same forecasts.
-  \item \textbf{Reproducibility.} A fresh clone with our locked Python 3.12 environment passes every test. Rerunning
-        the full pipeline reproduces our saved results to rounding error.
+  \item \textbf{Scale and reproducibility.} We processed 207.7 million raw records one month at a time (the daily
+        panels take 43\,MB). A fresh clone with our locked Python 3.12 environment passes every test and reproduces
+        our saved results to rounding error.
 \end{itemize}
 
 % ---------------------------------------------------------------------------------------------
@@ -596,26 +613,21 @@ Appendix~\ref{app:timeline}).
 \section{Future directions}
 \label{sec:future}
 
-\begin{itemize}
-  \item \textbf{Rideshare and green taxis.} The toll is twice as high for Uber and Lyft trips, and their records may
-        not have the Flex Fare problem. We planned to include them and ran out of time.
-  \item \textbf{Hourly forecasts} for busy zones, where the toll could change the timing of trips even if daily
-        totals stay the same.
-  \item \textbf{Find out why the negative fares appeared}, for example by asking the TLC whether they are refunds,
-        fee adjustments or a reporting change.
-  \item \textbf{Better drift thresholds and streaming evaluation}, replaying 2025 day by day and comparing strategies
-        by their total cost.
-  \item \textbf{Other policies}, such as the London and Stockholm congestion charges, with the same data audit done
-        first.
-\end{itemize}
+\textbf{Limitations.} We studied yellow taxis only, at daily resolution, with one treated year. Our results say
+nothing about whether the toll changed travel behavior, only that it did not measurably break these forecasts once
+the recording problem is accounted for.
 
-\textbf{Limitations.} We
-studied yellow taxis only, at daily resolution, with one treated year. Our results say nothing about whether the toll
-changed travel behavior, only that it did not measurably break these forecasts once the recording problem is
-accounted for.\label{endofmain}
+\textbf{Next steps.} (1) \emph{Rideshare and green taxis}: the toll is twice as high for Uber and Lyft trips, and
+their records may not have the Flex Fare problem; we planned to include them and ran out of time. (2) \emph{Hourly
+forecasts} for busy zones, where the toll could change the timing of trips even if daily totals stay the same.
+(3) \emph{Find out why the negative fares appeared}, for example by asking the TLC whether they are refunds, fee
+adjustments or a reporting change. (4) \emph{Better drift thresholds and streaming evaluation}, replaying 2025 day by
+day and comparing strategies by their total cost. (5) \emph{Other policies}, such as the London and Stockholm
+congestion charges, with the same data audit done first.\label{endofmain}
 
+{\small\setlength{\bibsep}{2pt}
 \bibliographystyle{plainnat}
-\bibliography{refs}
+\bibliography{refs}}
 
 % ---------------------------------------------------------------------------------------------
 \clearpage
